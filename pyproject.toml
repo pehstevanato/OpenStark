@@ -17,6 +17,8 @@ dependencies = [
     "pystray>=0.19",
     "pillow>=10",
     "psutil>=5.9",
+    "icalendar>=6.0",
+    "recurring-ical-events>=3.0",
 ]
 
 [project.scripts]
@@ -28,3 +30,9 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["stark"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

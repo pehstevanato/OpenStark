@@ -1,5 +1,22 @@
+# Ambiente Python (o uv recria com "uv sync")
 .venv/
 __pycache__/
 *.pyc
+
+# Testes
+.pytest_cache/
+testes-resultado.txt
+
+# Chaves e segredos (as chaves do Stark ficam em ~/.stark, fora do repositório)
 .env
 *.env
+
+# Logs
+*.log
+
+# Arquivos do sistema e de editores
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
