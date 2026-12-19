@@ -175,3 +175,24 @@ button:not(.nucleo) svg{fill:none;stroke:currentColor;stroke-width:1.6}
 @keyframes varre{from{transform:translateY(-100%)}to{transform:translateY(900%)}}
 @keyframes pisca{50%{opacity:0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* moldura: bordas de redimensionar, maximizar, tela cheia */
+.bordas i{position:fixed;z-index:50}
+.bordas [data-d=n]{top:0;left:8px;right:8px;height:5px;cursor:ns-resize}
+.bordas [data-d=s]{bottom:0;left:8px;right:8px;height:5px;cursor:ns-resize}
+.bordas [data-d=l]{right:0;top:8px;bottom:8px;width:5px;cursor:ew-resize}
+.bordas [data-d=o]{left:0;top:8px;bottom:8px;width:5px;cursor:ew-resize}
+.bordas [data-d=no]{top:0;left:0;width:10px;height:10px;cursor:nwse-resize}
+.bordas [data-d=sl]{bottom:0;right:0;width:12px;height:12px;cursor:nwse-resize}
+.bordas [data-d=nl]{top:0;right:0;width:10px;height:10px;cursor:nesw-resize}
+.bordas [data-d=so]{bottom:0;left:0;width:10px;height:10px;cursor:nesw-resize}
+body[data-janela=maximizada] .bordas,body[data-janela=tela_cheia] .bordas{display:none}
+.icone .ic-restaurar{display:none}
+body[data-janela=maximizada] .icone .ic-max,body[data-janela=tela_cheia] .icone .ic-max{display:none}
+body[data-janela=maximizada] .icone .ic-restaurar,body[data-janela=tela_cheia] .icone .ic-restaurar{display:block}
+
+/* energia da IA (bateria de pedidos por minuto) */
+.tele .trilho.bateria div{background:linear-gradient(90deg,var(--vermelho),var(--ouro))}
+.tele .trilho.bateria.baixa div{background:var(--vermelho);animation:pisca 1s steps(2) infinite}
+.tele .par.sub{margin-top:5px;color:var(--fraco)}
+@keyframes pisca{50%{opacity:.35}}

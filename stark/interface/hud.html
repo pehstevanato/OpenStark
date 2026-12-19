@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Stark HUD</title>
+<link rel="stylesheet" href="hud.css">
+</head>
+<body class="iniciando">
+
+<!-- cantos: barras em L -->
+<i class="barra c-no h"></i><i class="barra c-no v"></i>
+<i class="barra c-ne h"></i><i class="barra c-ne v"></i>
+<i class="barra c-so h"></i><i class="barra c-so v"></i>
+<i class="barra c-se h"></i><i class="barra c-se v"></i>
+
+<!-- topo: relógio e régua -->
+<header class="topo">
+  <div class="rotulo">STARK · VISÃO TÁTICA</div>
+  <div class="hora"><span id="hora">--:--</span><small id="seg">--</small></div>
+  <div class="data" id="data">--</div>
+  <div class="regua"><div class="fita" id="fita"></div><i class="marca"></i></div>
+</header>
+
+<!-- canto superior esquerdo: sistema -->
+<section class="bloco sistema">
+  <h3>SISTEMA</h3>
+  <div class="linha"><span>NÚCLEO</span><b class="ok" id="s-nucleo">ONLINE</b></div>
+  <div class="linha"><span>LINK IA</span><b id="s-latencia">--</b></div>
+  <div class="linha"><span>MODELO</span><b id="s-modelo">--</b></div>
+  <div class="linha"><span>MICROFONE</span><b id="s-mic">--</b></div>
+  <div class="linha"><span>REDE ▲ ▼</span><b><span id="r-sobe">--</span> · <span id="r-desce">--</span></b></div>
+  <div class="linha" id="l-bateria" hidden><span>BATERIA PC</span><b id="r-bateria">--</b></div>
+</section>
+
+<!-- esquerda: o Stark em holograma -->
+<section class="humanoide">
+  <div class="cab"><span>STARK · HOLOGRAMA</span><i id="h-estado">EM ESPERA</i></div>
+  <div class="tela"><iframe id="holo" src="holograma/index.html" tabindex="-1" title="Holograma do Stark"></iframe></div>
+</section>
+
+<!-- direita: clima, agenda, lembretes -->
+<section class="direita">
+  <div class="bloco clima">
+    <h3>CLIMA · <span id="c-cidade">--</span></h3>
+    <div class="temp"><b id="c-temp">--</b><span id="c-cond">--</span></div>
+    <div class="dias" id="c-dias"></div>
+  </div>
+  <div class="bloco">
+    <h3>AGENDA</h3>
+    <ul class="lista" id="agenda"><li class="vazio">--</li></ul>
+  </div>
+  <div class="bloco">
+    <h3>LEMBRETES</h3>
+    <ul class="lista" id="lembretes"><li class="vazio">--</li></ul>
+  </div>
+</section>
+
+<!-- canto inferior direito: telemetria -->
+<section class="bloco medidores">
+  <h3>TELEMETRIA</h3>
+  <div class="par-medidores">
+    <div class="medidor" id="m-cpu"><svg viewBox="0 0 120 120"><circle class="trilho" cx="60" cy="60" r="50"/><circle class="valor" cx="60" cy="60" r="50"/><circle class="riscos" cx="60" cy="60" r="56"/></svg><div class="num"><b>--</b><span>CPU</span></div></div>
+    <div class="medidor" id="m-mem"><svg viewBox="0 0 120 120"><circle class="trilho" cx="60" cy="60" r="50"/><circle class="valor" cx="60" cy="60" r="50"/><circle class="riscos" cx="60" cy="60" r="56"/></svg><div class="num"><b>--</b><span>MEMÓRIA</span></div></div>
+  </div>
+  <div class="energia" title="Pedidos à IA que ainda cabem neste minuto">
+    <div class="cab"><span>ENERGIA IA</span><b id="e-pct">--</b></div>
+    <div class="pilha" id="e-pilha"></div>
+    <div class="sub"><span id="e-minuto">--</span><span id="e-tokens">--</span></div>
+  </div>
+</section>
+
+<!-- canto inferior esquerdo: microfone e chat -->
+<section class="bloco comando">
+  <h3>COMANDO <span class="dica">CTRL+ALT+H FECHA O HUD</span></h3>
+  <form id="chat" autocomplete="off">
+    <button type="button" id="btn-mudo" class="mudo-btn" aria-pressed="false" title="Ligar ou silenciar o microfone">MIC</button>
+    <input id="msg" type="text" placeholder="Digite para o Stark…" aria-label="Mensagem para o Stark">
+    <button type="submit" id="enviar" title="Enviar">➤</button>
+  </form>
+  <div class="aviso" id="aviso"></div>
+</section>
+
+<!-- baixo: estado e legenda -->
+<footer class="base">
+  <div class="estado" id="estado"><i></i><span>EM ESPERA</span></div>
+  <div class="legenda" id="legenda">
+    <p class="voce" id="leg-voce"></p>
+    <p class="stark" id="leg-stark"></p>
+  </div>
+</footer>
+<div class="boot" id="boot">HUD ONLINE</div>
+
+<script src="hud.js"></script>
+</body>
+</html>

@@ -1,0 +1,212 @@
+"""Truques do Windows que o pywebview não faz sozinho: redimensionar a janela sem borda,
+maximizar respeitando a barra de tarefas, e deixar o HUD transparente ao clique."""
+
+from __future__ import annotations
+
+import ctypes
+import sys
+import threading
+import time
+from ctypes import wintypes
+
+NO_WINDOWS = sys.platform == "win32"
+
+GWL_EXSTYLE = -20
+WS_EX_TRANSPARENT = 0x20
+WS_EX_TOOLWINDOW = 0x80
+WS_EX_LAYERED = 0x80000
+WS_EX_NOACTIVATE = 0x8000000
+WS_EX_APPWINDOW = 0x40000
+LWA_COLORKEY = 0x1
+LWA_ALPHA = 0x2
+SWP_NOZORDER = 0x4
+SWP_NOACTIVATE = 0x10
+SWP_SHOWWINDOW = 0x40
+SWP_FRAMECHANGED = 0x20
+HWND_TOPMOST = -1
+SW_HIDE = 0
+SW_SHOWNOACTIVATE = 4
+VK_LBUTTON = 0x01
+MONITOR_DEFAULTTONEAREST = 2
+
+if NO_WINDOWS:
+    # Tipos declarados: sem isso o ctypes passa números de 32 bits, e valores como HWND_TOPMOST (-1)
+    # chegam errados no Windows de 64 bits (o SetWindowPos falhava calado e o HUD ficava fora da tela).
+    user32 = ctypes.windll.user32
+    gdi32 = ctypes.windll.gdi32
+    user32.FindWindowW.restype = wintypes.HWND
+    user32.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
+    user32.GetWindowLongW.restype = ctypes.c_long
+    user32.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
+    user32.SetWindowLongW.restype = ctypes.c_long
+    user32.SetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_long]
+    user32.SetWindowPos.restype = wintypes.BOOL
+    user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.UINT]
+    user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+    user32.MonitorFromWindow.restype = wintypes.HMONITOR
+    user32.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+    user32.GetMonitorInfoW.argtypes = [wintypes.HMONITOR, ctypes.c_void_p]
+    user32.IsWindowVisible.argtypes = [wintypes.HWND]
+    user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+    user32.SetWindowRgn.restype = ctypes.c_int
+    user32.SetWindowRgn.argtypes = [wintypes.HWND, wintypes.HRGN, wintypes.BOOL]
+    user32.GetDpiForWindow.argtypes = [wintypes.HWND]
+    user32.SetLayeredWindowAttributes.argtypes = [wintypes.HWND, wintypes.COLORREF, wintypes.BYTE, wintypes.DWORD]
+    gdi32.CreateRectRgn.restype = wintypes.HRGN
+    gdi32.CreateRectRgn.argtypes = [ctypes.c_int] * 4
+    gdi32.CombineRgn.argtypes = [wintypes.HRGN, wintypes.HRGN, wintypes.HRGN, ctypes.c_int]
+    gdi32.DeleteObject.argtypes = [wintypes.HGDIOBJ]
+    dwmapi = ctypes.windll.dwmapi
+    dwmapi.DwmSetWindowAttribute.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]
+    PROCURAR_FILHAS = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    user32.EnumChildWindows.argtypes = [wintypes.HWND, PROCURAR_FILHAS, wintypes.LPARAM]
+
+
+class MONITORINFO(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT), ("rcWork", wintypes.RECT), ("dwFlags", wintypes.DWORD)]
+
+
+def achar_janela(titulo: str, tentativas: int = 50) -> int:
+    """O identificador (HWND) da janela pelo título. Espera ela aparecer, se preciso."""
+    for _ in range(tentativas):
+        hwnd = user32.FindWindowW(None, titulo)
+        if hwnd:
+            return hwnd
+        time.sleep(0.1)
+    return 0
+
+
+def retangulo(hwnd: int) -> tuple[int, int, int, int]:
+    r = wintypes.RECT()
+    user32.GetWindowRect(hwnd, ctypes.byref(r))
+    return r.left, r.top, r.right, r.bottom
+
+
+def area_do_monitor(hwnd: int, inteira: bool = False) -> tuple[int, int, int, int]:
+    """Área do monitor onde a janela está. inteira=False desconta a barra de tarefas."""
+    info = MONITORINFO(cbSize=ctypes.sizeof(MONITORINFO))
+    user32.GetMonitorInfoW(user32.MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), ctypes.byref(info))
+    r = info.rcMonitor if inteira else info.rcWork
+    return r.left, r.top, r.right, r.bottom
+
+
+def posicionar(hwnd: int, esquerda: int, topo: int, direita: int, baixo: int) -> None:
+    user32.SetWindowPos(hwnd, None, esquerda, topo, direita - esquerda, baixo - topo, SWP_NOZORDER | SWP_NOACTIVATE)
+
+
+def redimensionar_com_mouse(hwnd: int, direcao: str, minimo: tuple[int, int]) -> None:
+    """Segue o mouse enquanto o botão esquerdo estiver apertado, puxando a borda escolhida.
+    direcao: combinação de 'n', 's', 'l' (leste/direita), 'o' (oeste/esquerda)."""
+
+    def seguir() -> None:
+        inicio = wintypes.POINT()
+        user32.GetCursorPos(ctypes.byref(inicio))
+        esquerda, topo, direita, baixo = retangulo(hwnd)
+        escala = user32.GetDpiForWindow(hwnd) / 96 if hasattr(user32, "GetDpiForWindow") else 1
+        largura_min, altura_min = int(minimo[0] * escala), int(minimo[1] * escala)
+        ponto = wintypes.POINT()
+        while user32.GetAsyncKeyState(VK_LBUTTON) & 0x8000:
+            user32.GetCursorPos(ctypes.byref(ponto))
+            dx, dy = ponto.x - inicio.x, ponto.y - inicio.y
+            e, t, d, b = esquerda, topo, direita, baixo
+            if "l" in direcao:
+                d = max(direita + dx, e + largura_min)
+            if "o" in direcao:
+                e = min(esquerda + dx, d - largura_min)
+            if "s" in direcao:
+                b = max(baixo + dy, t + altura_min)
+            if "n" in direcao:
+                t = min(topo + dy, b - altura_min)
+            posicionar(hwnd, e, t, d, b)
+            time.sleep(1 / 120)
+
+    threading.Thread(target=seguir, daemon=True).start()
+
+
+def janela_de_fundo(hwnd: int) -> None:
+    """Tira o HUD da barra de tarefas e do Alt+Tab.
+    (Sem WS_EX_LAYERED: com ele o WebView2 não desenha nada. Sem WS_EX_NOACTIVATE: o campo de chat precisa de teclado.)"""
+    estilo = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
+    novo = (estilo | WS_EX_TOOLWINDOW) & ~WS_EX_APPWINDOW & ~WS_EX_NOACTIVATE
+    user32.SetWindowLongW(hwnd, GWL_EXSTYLE, novo)
+    sem_fundo_do_windows(hwnd)
+
+
+def sem_fundo_do_windows(hwnd: int) -> None:
+    """No tema escuro, o pywebview liga o fundo Mica do Windows 11 (DWMWA_SYSTEMBACKDROP_TYPE = 2).
+    Esse fundo cinza (#202020) é pintado pelo Windows na janela inteira, por cima do recorte:
+    era a "tela cinza" do HUD. Aqui ele é desligado (DWMSBT_NONE = 1)."""
+    for atributo, valor in ((38, 1), (20, 0)):  # tipo do fundo: nenhum; barra escura: desligada
+        v = ctypes.c_int(valor)
+        dwmapi.DwmSetWindowAttribute(hwnd, atributo, ctypes.byref(v), ctypes.sizeof(v))
+
+
+def _regiao(retangulos, dx: int = 0, dy: int = 0):
+    regiao = gdi32.CreateRectRgn(0, 0, 0, 0)
+    for x, y, w, h in retangulos:
+        if w > 0 and h > 0:
+            pedaco = gdi32.CreateRectRgn(x - dx, y - dy, x - dx + w, y - dy + h)
+            gdi32.CombineRgn(regiao, regiao, pedaco, 2)  # RGN_OR
+            gdi32.DeleteObject(pedaco)
+    return regiao
+
+
+def filhas(hwnd: int) -> list[int]:
+    """Todas as janelas dentro do HUD, inclusive a do navegador (WebView2), que é de outro processo."""
+    achadas: list[int] = []
+
+    def anotar(filha, _):
+        achadas.append(filha)
+        return True
+
+    user32.EnumChildWindows(hwnd, PROCURAR_FILHAS(anotar), 0)
+    return achadas
+
+
+def recortar(hwnd: int, retangulos: list[tuple[int, int, int, int]]) -> int:
+    """Recorta a janela no formato dos painéis do HUD: fora deles a janela não existe,
+    então ali aparece (e recebe o clique) o que estiver atrás. retangulos = (x, y, largura, altura).
+
+    O recorte vai também em cada janela de dentro: o WebView2 desenha a página numa janela filha
+    (pela composição da placa de vídeo), e o recorte só da janela de fora não esconde essa pintura."""
+    user32.SetWindowRgn(hwnd, _regiao(retangulos), True)  # o Windows passa a ser dono da região
+    esquerda, topo, _, _ = retangulo(hwnd)
+    recortadas = 0
+    for filha in filhas(hwnd):
+        e, t, _, _ = retangulo(filha)
+        if user32.SetWindowRgn(filha, _regiao(retangulos, e - esquerda, t - topo), True):
+            recortadas += 1
+    return recortadas
+
+
+def cobrir_monitor(hwnd: int, referencia: int) -> tuple[int, int, int, int]:
+    """Estica o HUD sobre o monitor inteiro onde está a janela de referência, sempre no topo."""
+    e, t, d, b = area_do_monitor(referencia or hwnd, inteira=True)
+    user32.SetWindowPos(hwnd, HWND_TOPMOST, e, t, d - e, b - t, SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED)
+    return e, t, d, b
+
+
+def visivel(hwnd: int) -> bool:
+    return bool(user32.IsWindowVisible(hwnd))
+
+
+class AtalhoGlobal:
+    """Um atalho de teclado que funciona com qualquer programa em foco (RegisterHotKey)."""
+
+    MOD_ALT, MOD_CONTROL, MOD_NOREPEAT = 0x1, 0x2, 0x4000
+
+    def __init__(self, tecla: str, acao) -> None:
+        self.tecla = tecla
+        self.acao = acao
+
+    def iniciar(self) -> None:
+        threading.Thread(target=self._ouvir, daemon=True, name="atalho").start()
+
+    def _ouvir(self) -> None:
+        if not user32.RegisterHotKey(None, 1, self.MOD_CONTROL | self.MOD_ALT | self.MOD_NOREPEAT, ord(self.tecla)):
+            print(f"[janela] não consegui reservar Ctrl+Alt+{self.tecla} (outro programa já usa).")
+            return
+        msg = wintypes.MSG()
+        while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+            if msg.message == 0x0312:  # WM_HOTKEY
+                threading.Thread(target=self.acao, daemon=True).start()

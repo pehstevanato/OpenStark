@@ -1,15 +1,46 @@
-"""Janela do Stark (pywebview) e o ícone perto do relógio (pystray)."""
+"""Janela do Stark (pywebview), o HUD em modo overlay e o ícone perto do relógio (pystray)."""
 
 from __future__ import annotations
 
 import threading
+from pathlib import Path
 
-from . import servidor
+from . import servidor, win32
 from .estado import estado
 
+TITULO = "Stark"
+TITULO_HUD = "Stark HUD"
+
+TAMANHO_MINIMO = (1040, 680)
+ATALHO_HUD = "H"  # Ctrl+Alt+H liga e desliga o HUD
+ICONE = Path(__file__).parent / "recursos" / "stark.ico"
+
 janela = None
+hud = None
 icone = None
 _saindo = False
+_url = ""
+_trava_hud = threading.Lock()
+_janela_estava_visivel = True
+_moldura = {"estado": "normal", "antes": None}  # normal | maximizada | tela_cheia
+_hud_hwnd = {"valor": 0, "recorte": [], "referencia": 0, "avisos": 0}
+
+
+def recortar_hud(retangulos: list[tuple[int, int, int, int]]) -> None:
+    """A página do HUD manda onde estão os painéis; a janela fica só com esses pedaços."""
+    _hud_hwnd["recorte"] = retangulos
+    hwnd = _hud_hwnd["valor"]
+    if not hwnd or hud is None:
+        return
+    win32.sem_fundo_do_windows(hwnd)  # o pywebview religa o fundo Mica se o tema do Windows mudar
+    filhas = win32.recortar(hwnd, retangulos)
+    # se algo tirou o HUD do lugar (o pywebview às vezes reposiciona), estica de novo
+    area = win32.area_do_monitor(_hud_hwnd["referencia"] or hwnd, inteira=True)
+    if win32.retangulo(hwnd) != area:
+        win32.cobrir_monitor(hwnd, _hud_hwnd["referencia"])
+    if _hud_hwnd["avisos"] < 2:
+        _hud_hwnd["avisos"] += 1
+        print(f"[hud] recorte com {len(retangulos)} painéis (+{filhas} janelas de dentro); janela em {win32.retangulo(hwnd)}")
 
 
 class Ponte:
@@ -23,6 +54,124 @@ class Ponte:
 
     def sair(self) -> None:
         sair()
+
+    def maximizar(self) -> str:
+        return alternar_moldura("maximizada")
+
+    def tela_cheia(self) -> str:
+        return alternar_moldura("tela_cheia")
+
+    def sair_da_tela_cheia(self) -> str:
+        return alternar_moldura("tela_cheia") if _moldura["estado"] == "tela_cheia" else _moldura["estado"]
+
+    def estado_da_janela(self) -> str:
+        return _moldura["estado"]
+
+    def redimensionar(self, direcao: str) -> None:
+        if _moldura["estado"] == "normal" and direcao and set(direcao) <= set("nslo"):
+            win32.redimensionar_com_mouse(_hwnd(), direcao, TAMANHO_MINIMO)
+
+    def alternar_hud(self) -> bool:
+        return alternar_hud()
+
+
+def _hwnd() -> int:
+    return win32.achar_janela(TITULO, tentativas=1)
+
+
+def alternar_moldura(alvo: str) -> str:
+    """Maximizar ocupa a tela sem cobrir a barra de tarefas; tela cheia cobre tudo.
+    Apertar de novo volta ao tamanho de antes."""
+    hwnd = _hwnd()
+    if not hwnd:
+        return _moldura["estado"]
+    if _moldura["estado"] == alvo:
+        if _moldura["antes"]:
+            win32.posicionar(hwnd, *_moldura["antes"])
+        _moldura.update(estado="normal", antes=None)
+    else:
+        if _moldura["estado"] == "normal":
+            _moldura["antes"] = win32.retangulo(hwnd)
+        win32.posicionar(hwnd, *win32.area_do_monitor(hwnd, inteira=alvo == "tela_cheia"))
+        _moldura["estado"] = alvo
+    return _moldura["estado"]
+
+
+# --- HUD (modo overlay) -----------------------------------------------------------
+
+
+def alternar_hud() -> bool:
+    definir_hud(hud is None)
+    return hud is not None
+
+
+def definir_hud(ligar: bool) -> str:
+    """Liga ou desliga o HUD transparente por cima da tela. A janela principal some enquanto ele está ligado."""
+    global hud, _janela_estava_visivel
+    import webview
+
+    with _trava_hud:
+        if ligar and hud is None:
+            referencia = _hwnd()
+            _janela_estava_visivel = bool(referencia and win32.user32.IsWindowVisible(referencia))
+            # Nasce fora da tela e só aparece depois de esticado e com o fundo transparente.
+            hud = webview.create_window(
+                TITULO_HUD,
+                _url + "hud.html",
+                frameless=True,
+                on_top=True,
+                easy_drag=False,
+                resizable=False,
+                shadow=False,
+                background_color="#140508",
+                x=-30000,
+                y=-30000,
+                width=800,
+                height=600,
+            )
+
+            def preparar() -> None:
+                import time
+
+                try:
+                    hwnd = win32.achar_janela(TITULO_HUD, tentativas=150)
+                    if not hwnd:
+                        print("[hud] não achei a janela do HUD.")
+                        return
+                    # espera o pywebview terminar de mostrar a janela; antes disso ele desfaz a posição
+                    for _ in range(100):
+                        if win32.visivel(hwnd):
+                            break
+                        time.sleep(0.1)
+                    time.sleep(0.3)
+                    _hud_hwnd.update(valor=hwnd, referencia=referencia)
+                    win32.recortar(hwnd, _hud_hwnd["recorte"])  # invisível até a página mandar os painéis
+                    win32.janela_de_fundo(hwnd)
+                    area = win32.cobrir_monitor(hwnd, referencia)
+                    print(f"[hud] janela pronta: monitor {area}, agora em {win32.retangulo(hwnd)}")
+                except Exception as erro:
+                    import traceback
+
+                    print(f"[hud] erro ao preparar: {erro}")
+                    traceback.print_exc()
+
+            threading.Thread(target=preparar, daemon=True).start()
+            if janela and _janela_estava_visivel:
+                janela.hide()
+            estado.hud = True
+            return "HUD ligado. Ctrl+Alt+H desliga."
+        if not ligar and hud is not None:
+            alvo, hud = hud, None
+            _hud_hwnd.update(valor=0, recorte=[], avisos=0)
+            estado.hud = False
+            alvo.destroy()
+            if janela and _janela_estava_visivel:
+                mostrar()
+            return "HUD desligado."
+        return "O HUD já está " + ("ligado." if ligar else "desligado.")
+
+
+# --- janela principal e bandeja ----------------------------------------------------
 
 
 def mostrar() -> None:
@@ -41,6 +190,8 @@ def sair() -> None:
     _saindo = True
     if icone:
         icone.stop()
+    if hud is not None:
+        hud.destroy()
     janela.destroy()
 
 
@@ -55,6 +206,8 @@ def ao_fechar() -> bool:
 def desenhar_icone():
     from PIL import Image, ImageDraw
 
+    if ICONE.exists():
+        return Image.open(ICONE)
     imagem = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
     d = ImageDraw.Draw(imagem)
     d.ellipse((2, 2, 62, 62), outline=(227, 184, 90, 255), width=4)
@@ -73,6 +226,7 @@ def iniciar_icone() -> None:
         "Stark",
         menu=pystray.Menu(
             pystray.MenuItem("Abrir Stark", lambda: mostrar(), default=True),
+            pystray.MenuItem("Modo overlay (Ctrl+Alt+H)", lambda: alternar_hud(), checked=lambda _item: hud is not None),
             pystray.MenuItem("Silenciar microfone", lambda: alternar_mudo(), checked=lambda _item: estado.mudo),
             pystray.MenuItem("Sair", lambda: sair()),
         ),
@@ -82,15 +236,16 @@ def iniciar_icone() -> None:
 
 def abrir_janela(url: str, depurar: bool = False) -> None:
     """Abre a janela e fica aqui até o Stark ser encerrado."""
-    global janela
+    global janela, _url
     import webview
 
+    _url = url
     janela = webview.create_window(
-        "Stark",
+        TITULO,
         url,
         width=1280,
         height=800,
-        min_size=(1040, 680),
+        min_size=TAMANHO_MINIMO,
         frameless=True,
         easy_drag=False,  # arrasta só pela barra de cima (classe pywebview-drag-region)
         background_color="#07080A",
@@ -98,8 +253,10 @@ def abrir_janela(url: str, depurar: bool = False) -> None:
     )
     janela.events.closing += ao_fechar
     servidor.ao_mostrar = mostrar
+    servidor.ao_recortar_hud = recortar_hud
     try:
         iniciar_icone()
     except Exception as erro:
         print(f"[janela] sem ícone na bandeja: {erro}")
-    webview.start(debug=depurar)
+    win32.AtalhoGlobal(ATALHO_HUD, alternar_hud).iniciar()
+    webview.start(debug=depurar, icon=str(ICONE) if ICONE.exists() else None)

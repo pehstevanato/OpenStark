@@ -30,7 +30,9 @@
     <div class="botoes">
       <button class="icone" id="btn-visual" aria-label="Trocar visual: núcleo ou holograma" title="Núcleo / Holograma"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button>
       <button class="icone" id="btn-config" aria-label="Configurações"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
+      <button class="icone" id="btn-hud" aria-label="Modo overlay" title="Modo overlay (Ctrl+Alt+H)"><svg viewBox="0 0 24 24"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4"/><circle cx="12" cy="12" r="3"/><path d="M12 6v2M12 16v2M6 12h2M16 12h2"/></svg></button>
       <button class="icone" id="btn-minimizar" aria-label="Minimizar"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      <button class="icone" id="btn-maximizar" aria-label="Maximizar" title="Maximizar (duplo clique na barra) · F11 tela cheia"><svg class="ic-max" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14"/></svg><svg class="ic-restaurar" viewBox="0 0 24 24"><rect x="5" y="8" width="11" height="11"/><path d="M8 8V5h11v11h-3"/></svg></button>
       <button class="icone" id="btn-fechar" aria-label="Fechar para a bandeja"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
   </header>
@@ -106,6 +108,11 @@
         <div class="tele mono">
           <div><div class="par"><span>CPU</span><span id="tele-cpu">--</span></div><div class="trilho"><div id="barra-cpu"></div></div></div>
           <div><div class="par"><span>MEMÓRIA</span><span id="tele-mem">--</span></div><div class="trilho"><div id="barra-mem"></div></div></div>
+          <div title="O plano gratuito da NVIDIA não tem saldo: o limite é de pedidos por minuto. A bateria mostra quantos ainda cabem neste minuto.">
+            <div class="par"><span>ENERGIA IA</span><span id="tele-bateria">--</span></div>
+            <div class="trilho bateria"><div id="barra-bateria"></div></div>
+            <div class="par sub"><span>TOKENS HOJE</span><span id="tele-tokens">--</span></div>
+          </div>
           <div class="par"><span>VOZ</span><b id="tele-voz">--</b></div>
           <div class="par"><span>ONLINE HÁ</span><b id="tele-online">--</b></div>
         </div>
@@ -130,6 +137,10 @@
       </div>
     </form>
   </dialog>
+</div>
+<div class="bordas" aria-hidden="true">
+  <i data-d="n"></i><i data-d="s"></i><i data-d="l"></i><i data-d="o"></i>
+  <i data-d="no"></i><i data-d="nl"></i><i data-d="so"></i><i data-d="sl"></i>
 </div>
 <script src="holograma.js"></script>
 <script src="cena.js"></script>

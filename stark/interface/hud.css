@@ -1,0 +1,131 @@
+/* HUD do modo overlay.
+   A janela é recortada no formato dos painéis (hud.js manda os retângulos para o Stark):
+   fora deles você vê e clica no que está atrás. Por isso os painéis são retângulos sólidos. */
+:root{--chave:#0A010C;--vermelho:#D3242C;--carmim:#9C1218;--ouro:#F2C661;--ambar:#E8B64C;--claro:#FFF1C9;--fraco:#B9AE95;
+  --painel:#140508;--painel2:#1C080C;--brilho:0 0 5px rgba(211,36,44,.8);--brilho-ouro:0 0 5px rgba(242,198,97,.6)}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--painel)!important}
+body{color:var(--claro);font-family:'JetBrains Mono',ui-monospace,Consolas,monospace;font-size:12px;letter-spacing:.08em;user-select:none;cursor:default}
+
+/* cantos: barras em L */
+.barra{position:fixed;background:var(--ouro);display:block}
+.barra.h{width:180px;height:3px}.barra.v{width:3px;height:110px}
+.c-no{top:18px;left:18px}.c-ne{top:18px;right:18px}.c-so{bottom:18px;left:18px}.c-se{bottom:18px;right:18px}
+.barra.h::after{content:"";position:absolute;top:0;width:40px;height:3px;background:var(--vermelho)}
+.c-no.h::after,.c-so.h::after{left:190px}
+.c-ne.h::after,.c-se.h::after{right:190px}
+
+/* topo */
+.topo{position:fixed;top:16px;left:50%;transform:translateX(-50%);width:440px;text-align:center;padding:8px 16px 8px;
+  background:var(--painel);border-bottom:2px solid var(--vermelho);border-left:1px solid var(--carmim);border-right:1px solid var(--carmim)}
+.rotulo{font-size:10px;letter-spacing:.42em;color:var(--vermelho)}
+.hora{font-size:42px;font-weight:300;letter-spacing:.06em;color:var(--claro);text-shadow:var(--brilho-ouro);line-height:1.1;margin-top:2px}
+.hora small{font-size:16px;color:var(--ouro);margin-left:6px;vertical-align:top;position:relative;top:8px}
+.data{font-size:11px;color:var(--fraco);letter-spacing:.3em;margin-top:2px}
+.regua{position:relative;height:20px;margin:8px 40px 0;overflow:hidden}
+.fita{position:absolute;top:0;left:0;height:100%;width:2400px;
+  background:repeating-linear-gradient(90deg,var(--ouro) 0 1px,var(--painel) 1px 10px),repeating-linear-gradient(90deg,var(--vermelho) 0 2px,var(--painel) 2px 60px);
+  background-size:auto 7px,auto 14px;background-repeat:repeat-x;background-position:0 0,0 6px;transition:transform 1s linear}
+.regua .marca{position:absolute;left:50%;top:0;width:0;height:0;border:7px solid transparent;border-bottom:0;border-top:9px solid var(--claro);transform:translateX(-50%) translateY(11px)}
+
+/* blocos */
+.bloco{background:var(--painel);border-left:2px solid var(--vermelho);padding:10px 14px}
+.bloco h3{margin:0 0 8px;font-size:10px;font-weight:500;letter-spacing:.32em;color:var(--ouro)}
+.linha{display:flex;justify-content:space-between;gap:18px;padding:2px 0;color:var(--fraco)}
+.linha b{font-weight:500;color:var(--claro)}
+.linha b.ok{color:#9BE7B5}
+.linha b.alerta{color:#FF6B70}
+
+/* esquerda: sistema + holograma */
+/* posições: sistema no canto superior esquerdo, holograma no meio da esquerda, comando no canto inferior esquerdo;
+   clima/agenda/lembretes no canto superior direito, telemetria no canto inferior direito */
+.sistema{position:fixed;top:44px;left:44px;width:300px}
+.humanoide{position:fixed;left:44px;top:50%;transform:translateY(-50%);width:300px;height:min(460px,calc(100vh - 440px));display:flex;flex-direction:column;
+  background:var(--painel);border:1px solid var(--ambar)}
+.humanoide::before,.humanoide::after{content:"";position:absolute;width:16px;height:16px;border:2px solid var(--ouro)}
+.humanoide::before{top:-3px;left:-3px;border-width:2px 0 0 2px}
+.humanoide::after{bottom:-3px;right:-3px;border-width:0 2px 2px 0}
+.humanoide .cab{display:flex;justify-content:space-between;padding:7px 12px;font-size:10px;letter-spacing:.3em;color:var(--ouro);border-bottom:1px solid var(--carmim)}
+.humanoide .cab i{font-style:normal;color:var(--fraco)}
+body[data-modo=ouvindo] .humanoide .cab i,body[data-modo=falando] .humanoide .cab i{color:var(--vermelho)}
+.humanoide .tela{position:relative;flex:1;overflow:hidden;background:#07080A}
+.humanoide iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+
+/* direita */
+.direita{position:fixed;right:44px;top:44px;max-height:calc(100vh - 360px);display:flex;flex-direction:column;gap:10px;width:300px;overflow:hidden}
+.direita .bloco{border-left:0;border-right:2px solid var(--vermelho);text-align:right}
+.temp{display:flex;align-items:baseline;justify-content:flex-end;gap:10px}
+.temp b{font-size:34px;font-weight:300;text-shadow:var(--brilho-ouro)}
+.temp span{color:var(--fraco)}
+.dias{display:flex;justify-content:flex-end;gap:14px;margin-top:6px;font-size:10px;color:var(--fraco)}
+.dias b{display:block;color:var(--claro);font-weight:400;font-size:11px}
+.dias .chuva{color:#F08A8E}
+.lista{list-style:none;margin:0;padding:0}
+.lista li{padding:3px 0;color:var(--claro);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lista li small{display:block;color:var(--ouro);font-size:10px;margin-top:1px}
+.lista li.vazio{color:var(--fraco)}
+
+.medidores{position:fixed;right:44px;bottom:44px;width:300px;border-left:0;border-right:2px solid var(--vermelho);text-align:right}
+.par-medidores{display:flex;justify-content:flex-end;gap:14px}
+.medidor{position:relative;width:96px;height:96px}
+.medidor svg{width:100%;height:100%;transform:rotate(-90deg);fill:none}
+.medidor .trilho{stroke:#3A2A22;stroke-width:7}
+.medidor .valor{stroke:var(--ouro);stroke-width:7;stroke-dasharray:314.16;stroke-dashoffset:314.16;transition:stroke-dashoffset .9s,stroke .3s}
+.medidor.alto .valor{stroke:var(--vermelho)}
+.medidor .riscos{stroke:var(--vermelho);stroke-width:3;stroke-dasharray:1.5 8.3}
+.medidor .num{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.medidor .num b{font-size:20px;font-weight:400}
+.medidor .num span{font-size:8px;letter-spacing:.25em;color:var(--fraco);margin-top:2px}
+
+.energia{margin-top:10px;text-align:left}
+.energia .cab{display:flex;justify-content:space-between;font-size:10px;letter-spacing:.32em;color:var(--ouro)}
+.energia .cab b{font-size:15px;letter-spacing:.04em;color:var(--claro)}
+.pilha{display:flex;gap:3px;margin:7px 8px 6px 0;height:16px;padding:2px;border:1px solid var(--ambar);position:relative}
+.pilha::after{content:"";position:absolute;right:-6px;top:3px;width:4px;height:8px;background:var(--ambar)}
+.pilha i{flex:1;background:#2A1A14}
+.pilha i.on{background:var(--ouro)}
+.energia.baixa .pilha i.on{background:var(--vermelho)}
+.energia.baixa .pilha{animation:pisca 1s steps(2) infinite}
+.energia .sub{display:flex;justify-content:space-between;font-size:9px;color:var(--fraco)}
+
+/* base */
+.base{position:fixed;left:50%;bottom:44px;transform:translateX(-50%);width:min(900px,calc(100vw - 840px));text-align:center}
+.estado{display:inline-flex;align-items:center;gap:10px;padding:5px 16px;border:1px solid var(--ambar);background:var(--painel);
+  font-size:11px;letter-spacing:.36em;color:var(--ouro)}
+.estado i{width:8px;height:8px;border-radius:50%;background:var(--ouro)}
+body[data-modo=ouvindo] .estado,body[data-modo=falando] .estado{border-color:var(--vermelho);color:var(--claro)}
+body[data-modo=ouvindo] .estado i{background:var(--vermelho);animation:pisca .8s steps(2) infinite}
+body[data-modo=pensando] .estado i{animation:pisca .3s steps(2) infinite}
+body.mudo .estado{border-color:var(--vermelho);color:#FF6B70}
+.legenda{margin-top:12px;min-height:60px}
+.legenda.some{visibility:hidden}
+.legenda p{margin:4px auto;max-width:100%;font-family:Inter,'Segoe UI',system-ui,sans-serif;letter-spacing:.01em;line-height:1.45;
+  display:table;padding:5px 14px;background:var(--painel)}
+.legenda p:empty{display:none}
+.legenda .voce{color:var(--fraco);font-size:14px;border-left:2px solid var(--vermelho)}
+.legenda .voce::before{content:"VOCÊ  ";font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.3em;color:var(--vermelho)}
+.legenda .stark{color:var(--claro);font-size:17px;border-left:2px solid var(--ouro)}
+.legenda .stark::before{content:"STARK  ";font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.3em;color:var(--ouro)}
+.dica-sair{position:fixed;bottom:62px;right:46px;font-size:9px;letter-spacing:.3em;color:var(--fraco);background:var(--painel);padding:3px 8px}
+
+/* abertura */
+.boot{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font-size:22px;letter-spacing:.6em;color:var(--claro);
+  background:var(--painel);padding:10px 24px;border:1px solid var(--vermelho);visibility:hidden;pointer-events:none}
+body.iniciando .boot{animation:boot 1.6s steps(1) forwards}
+@keyframes pisca{50%{visibility:hidden}}
+@keyframes boot{0%{visibility:visible}100%{visibility:hidden}}
+[hidden]{display:none!important}
+
+/* comando: microfone e chat */
+.comando{position:fixed;left:44px;bottom:44px;width:360px}
+.comando h3{display:flex;justify-content:space-between}
+.comando .dica{color:var(--fraco);letter-spacing:.18em;font-size:9px}
+#chat{display:flex;gap:6px}
+#chat input{flex:1;min-width:0;background:#0C0305;border:1px solid var(--carmim);color:var(--claro);font:13px Inter,'Segoe UI',system-ui,sans-serif;padding:8px 10px;outline:none}
+#chat input:focus{border-color:var(--ouro)}
+#chat input::placeholder{color:#7A6E60}
+#chat button{background:#0C0305;border:1px solid var(--ambar);color:var(--ouro);font:600 11px 'JetBrains Mono',monospace;letter-spacing:.1em;padding:0 12px;cursor:pointer}
+#chat button:hover{background:#2A0E12}
+#chat button[type=submit]{background:var(--vermelho);border-color:var(--vermelho);color:var(--claro)}
+#chat .mudo-btn[aria-pressed=true]{border-color:var(--vermelho);color:#FF6B70;text-decoration:line-through}
+.comando .aviso{margin-top:6px;font-size:10px;color:var(--fraco);min-height:12px}

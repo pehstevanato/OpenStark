@@ -18,6 +18,7 @@ from .configuracoes import ler_configuracoes, salvar_configuracoes
 from .estado import estado
 from .ferramentas import CONDICOES, REGISTRO, buscar_clima
 from .lembretes import obter_agenda
+from .uso import resumo as resumo_de_uso
 
 app = FastAPI(title="Stark", version=__version__, description="API do assistente pessoal Stark.")
 cerebro = Cerebro()
@@ -96,7 +97,65 @@ def telemetria() -> dict:
         "memoria_total": memoria.total / 2**30,
         "online_ha": int(time.time() - estado.inicio),
         "voz": os.environ.get("STARK_VOZ", "pt-BR-AntonioNeural"),
+        "bateria_pc": _bateria(),
+        "rede": _rede(),
+        "uso": resumo_de_uso(),
     }
+
+
+_rede_antes = {"quando": 0.0, "env": 0, "rec": 0}
+
+
+def _bateria() -> int | None:
+    import psutil
+
+    try:
+        b = psutil.sensors_battery()
+    except Exception:
+        return None
+    return round(b.percent) if b else None
+
+
+def _rede() -> dict:
+    """Velocidade de rede (kB/s) desde a última consulta."""
+    import psutil
+
+    c, agora = psutil.net_io_counters(), time.time()
+    passou = agora - _rede_antes["quando"]
+    taxa = {"sobe": 0.0, "desce": 0.0}
+    if _rede_antes["quando"] and passou > 0:
+        taxa = {"sobe": (c.bytes_sent - _rede_antes["env"]) / passou / 1024, "desce": (c.bytes_recv - _rede_antes["rec"]) / passou / 1024}
+    _rede_antes.update(quando=agora, env=c.bytes_sent, rec=c.bytes_recv)
+    return {k: round(v, 1) for k, v in taxa.items()}
+
+
+@app.get("/agenda")
+def agenda_de_hoje() -> dict:
+    """Próximos compromissos (hoje e amanhã) para o painel e o HUD."""
+    from . import agenda
+
+    if not os.environ.get("GOOGLE_CALENDAR_ICS"):
+        return {"configurada": False, "eventos": []}
+    if time.time() - _cache_agenda["quando"] < 300:  # a agenda do Google só atualiza de tempos em tempos
+        return _cache_agenda["dados"]
+    try:
+        agora = datetime.now()
+        eventos = agenda.eventos_entre(agora, agora + timedelta(days=2))
+        dados = {"configurada": True, "eventos": [agenda.para_painel(e) for e in eventos[:6]]}
+    except Exception as erro:
+        dados = {"configurada": True, "erro": str(erro), "eventos": []}
+    _cache_agenda.update(quando=time.time(), dados=dados)
+    return dados
+
+
+_cache_agenda = {"quando": 0.0, "dados": None}
+
+
+@app.get("/conversa_recente")
+def conversa_recente() -> dict:
+    """As últimas falas, para a legenda do HUD."""
+    ultimas = cerebro.registro[-2:]
+    return {"versao": estado.versao_conversa, "mensagens": [{"autor": m["autor"], "texto": m["texto"]} for m in ultimas]}
 
 
 @app.get("/clima")
@@ -180,6 +239,23 @@ def salvar(novas: dict) -> dict:
         assistente.assistente_atual.ouvido.limiar_minimo = float(os.environ.get("STARK_SENSIBILIDADE", "0.01"))
     _cache_clima["dados"] = None
     return {"status": "salvo", "reiniciar": reiniciar}
+
+
+class Recorte(BaseModel):
+    escala: float = 1.0
+    retangulos: list[list[float]]
+
+
+ao_recortar_hud = None
+
+
+@app.post("/hud/recorte")
+def recorte_do_hud(pedido: Recorte) -> dict:
+    """A página do HUD diz onde estão os painéis (em pixels CSS); a janela é recortada nesse formato."""
+    if ao_recortar_hud:
+        e = pedido.escala
+        ao_recortar_hud([tuple(round(v * e) for v in r[:4]) for r in pedido.retangulos[:80]])
+    return {"ok": True}
 
 
 @app.post("/mostrar")

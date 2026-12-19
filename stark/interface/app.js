@@ -230,6 +230,13 @@ async function atualizarTelemetria() {
     $('barra-cpu').style.width = `${t.cpu}%`;
     $('tele-mem').textContent = `${t.memoria_usada.toFixed(1).replace('.', ',')} / ${Math.round(t.memoria_total)} GB`;
     $('barra-mem').style.width = `${(t.memoria_usada / t.memoria_total) * 100}%`;
+    if (t.uso) {
+      const u = t.uso;
+      $('tele-bateria').textContent = `${u.bateria}% · ${u.restantes_minuto}/${u.limite_minuto} por min`;
+      $('barra-bateria').style.width = `${u.bateria}%`;
+      $('barra-bateria').parentElement.classList.toggle('baixa', u.bateria <= 25);
+      $('tele-tokens').textContent = `${milhar(u.tokens_hoje)} · ${u.pedidos_hoje} pedidos`;
+    }
     $('tele-voz').textContent = t.voz.replace(/^(\w+-\w+)-(\w+)Neural$/, '$2 · $1');
     $('tele-online').textContent = duracao(t.online_ha);
   } catch { /* idem */ }
@@ -273,8 +280,36 @@ async function salvarConfig() {
 
 // --- janela -------------------------------------------------------------------
 
-function chamarJanela(funcao) {
-  if (window.pywebview?.api?.[funcao]) window.pywebview.api[funcao]();
+function milhar(n) {
+  return n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} mi` : n.toLocaleString('pt-BR');
+}
+
+async function chamarJanela(funcao, ...args) {
+  if (!window.pywebview?.api?.[funcao]) return undefined;
+  const resultado = await window.pywebview.api[funcao](...args);
+  if (typeof resultado === 'string' && ['normal', 'maximizada', 'tela_cheia'].includes(resultado)) {
+    document.body.dataset.janela = resultado;
+  }
+  return resultado;
+}
+
+function prepararMoldura() {
+  // Bordas para redimensionar (a janela não tem a moldura do Windows).
+  document.querySelectorAll('.bordas i').forEach((borda) => {
+    borda.addEventListener('mousedown', (e) => {
+      if (e.button === 0) { e.preventDefault(); chamarJanela('redimensionar', borda.dataset.d); }
+    });
+  });
+  document.querySelector('.topo').addEventListener('dblclick', (e) => {
+    if (!e.target.closest('button')) chamarJanela('maximizar');
+  });
+  $('btn-maximizar').addEventListener('click', () => chamarJanela('maximizar'));
+  $('btn-hud').addEventListener('click', () => chamarJanela('alternar_hud'));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'F11') { e.preventDefault(); chamarJanela('tela_cheia'); }
+    if (e.key === 'Escape' && document.body.dataset.janela === 'tela_cheia') chamarJanela('sair_da_tela_cheia');
+  });
+  window.addEventListener('pywebviewready', () => chamarJanela('estado_da_janela'));
 }
 
 function relogio() {
@@ -283,6 +318,7 @@ function relogio() {
 
 function iniciar() {
   montarNucleo();
+  prepararMoldura();
   window.Holograma.iniciar($('holograma'));
   window.Cena.iniciar($('cena'), $('nucleo'));
   api('/configuracoes').then((c) => aplicarVisual(c.STARK_VISUAL)).catch(() => {});

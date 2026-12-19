@@ -28,6 +28,17 @@ def avisar_erro(texto: str) -> None:
         ctypes.windll.user32.MessageBoxW(0, texto, "Stark: erro ao abrir", 0x10)
 
 
+def identidade_no_windows() -> None:
+    """Sem isso o Windows agrupa o Stark com o Python na barra de tarefas e mostra o ícone do Python."""
+    if sys.platform == "win32":
+        import ctypes
+
+        try:
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("OpenStark.Stark")
+        except Exception:
+            pass
+
+
 def avisar_instancia_aberta() -> None:
     import httpx
 
@@ -38,8 +49,31 @@ def avisar_instancia_aberta() -> None:
     print("O Stark já está rodando. Trouxe a janela para frente.")
 
 
+def resumo_da_manha(cerebro) -> None:
+    """De manhã, na primeira abertura do dia, o Stark dá bom dia com o resumo (clima, agenda, lembretes, e-mails)."""
+    from .estado import estado
+    from .resumo import deve_fazer_resumo_da_manha, marcar_resumo_feito
+
+    if not deve_fazer_resumo_da_manha():
+        return
+    for _ in range(90):  # espera a voz ligar (o modelo de fala pode estar carregando)
+        if estado.microfone or os.environ.get("STARK_VOZ_ATIVA", "1") == "0":
+            break
+        time.sleep(1)
+    try:
+        texto = cerebro.responder("Bom dia! Me dá o resumo da manhã.")
+    except RuntimeError as erro:
+        print(f"[resumo] não deu: {erro}")
+        return
+    marcar_resumo_feito()
+    from .assistente import falar_resposta
+
+    falar_resposta(texto)
+
+
 def main() -> None:
     preparar_saida()
+    identidade_no_windows()
     try:
         locale.setlocale(locale.LC_TIME, "pt_BR.UTF-8" if sys.platform != "win32" else "Portuguese_Brazil")
     except locale.Error:
@@ -59,6 +93,7 @@ def main() -> None:
     from .servidor import app, cerebro
 
     obter_agenda().iniciar()  # vigia os lembretes em segundo plano
+    threading.Thread(target=cerebro.escolher_modelo, name="stark-modelos", daemon=True).start()
 
     if os.environ.get("STARK_VOZ_ATIVA", "1") != "0":
         from .assistente import iniciar_voz
@@ -74,6 +109,7 @@ def main() -> None:
         return
 
     threading.Thread(target=servidor.run, name="stark-servidor", daemon=True).start()
+    threading.Thread(target=resumo_da_manha, args=(cerebro,), name="stark-resumo", daemon=True).start()
     for _ in range(100):  # espera o servidor subir antes de abrir a janela
         if servidor.started:
             break
