@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.2.0 — em preparação
+## v0.2.0 — 19/12/2026
 
 ### Novidades
 

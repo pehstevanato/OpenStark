@@ -42,3 +42,16 @@ def test_conversa_recente(cliente):
     servidor.cerebro._registrar("stark", "Não hoje, chefe.")
     m = cliente.get("/conversa_recente").json()["mensagens"]
     assert [x["autor"] for x in m] == ["voce", "stark"]
+
+
+def test_versao_igual_em_todo_lugar():
+    import re
+    from pathlib import Path
+
+    from stark import __version__
+
+    raiz = Path(__file__).resolve().parent.parent
+    pyproject = re.search(r'^version = "(.+)"', (raiz / "pyproject.toml").read_text(encoding="utf-8"), re.M).group(1)
+    assert pyproject == __version__
+    assert f"v{__version__.rsplit('.', 1)[0]}<" in (raiz / "stark/interface/index.html").read_text(encoding="utf-8")
+    assert f"## v{__version__}" in (raiz / "CHANGELOG.md").read_text(encoding="utf-8")
