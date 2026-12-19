@@ -108,6 +108,7 @@ def buscar_clima(cidade: str = "") -> tuple[str, dict]:
                 "longitude": lugar["longitude"],
                 "current": "temperature_2m,apparent_temperature,weather_code,wind_speed_10m",
                 "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+                "hourly": "precipitation_probability,temperature_2m",
                 "timezone": "auto",
                 "forecast_days": 3,
             },
@@ -129,7 +130,25 @@ def formatar_clima(cidade: str, previsao: dict) -> str:
             f"mínima {dias['temperature_2m_min'][i]:.0f}°C, máxima {dias['temperature_2m_max'][i]:.0f}°C, "
             f"{dias['precipitation_probability_max'][i]}% de chance de chuva."
         )
+    linhas.append(chuva_por_hora(previsao))
     return "\n".join(linhas)
+
+
+def chuva_por_hora(previsao: dict, agora: datetime | None = None) -> str:
+    """Resume as próximas 24 h: em que horas a chance de chuva passa de 30%."""
+    horas = previsao.get("hourly")
+    if not horas:
+        return "Sem previsão por hora."
+    agora = agora or datetime.now()
+    trechos = []
+    for quando, chance in zip(horas["time"], horas["precipitation_probability"]):
+        momento = datetime.fromisoformat(quando)
+        if agora - timedelta(hours=1) < momento <= agora + timedelta(hours=24) and (chance or 0) >= 30:
+            dia = "" if momento.date() == agora.date() else " (amanhã)"
+            trechos.append(f"{momento:%H}h{dia} {chance}%")
+    if not trechos:
+        return "Próximas 24 h: chance de chuva abaixo de 30% em todas as horas."
+    return "Chance de chuva por hora nas próximas 24 h (só acima de 30%): " + ", ".join(trechos) + "."
 
 
 # --- lembretes ---------------------------------------------------------------
@@ -277,14 +296,27 @@ def abrir_site(endereco: str) -> str:
 
 
 @ferramenta(
-    "Pesquisa na internet e devolve os principais resultados. Use para notícias, fatos recentes e "
-    "qualquer coisa que você não saiba com certeza.",
-    consulta=("string", "O que pesquisar", True),
+    "Pesquisa na internet e devolve os principais resultados. Use SEMPRE antes de afirmar qualquer fato "
+    "atual ou que você não saiba com certeza: notícias, preços, cotações, resultados de jogos, horários, "
+    "eventos, lançamentos, pessoas e números em geral.",
+    consulta=("string", "O que pesquisar, de preferência em português", True),
+    noticias=("boolean", "true para buscar só notícias recentes", False),
 )
-def pesquisar_na_web(consulta: str) -> str:
+def pesquisar_na_web(consulta: str, noticias: bool = False) -> str:
     from ddgs import DDGS
 
-    resultados = DDGS().text(consulta, region="br-pt", max_results=5)
-    if not resultados:
-        return "A pesquisa não trouxe resultados."
-    return "\n\n".join(f"{r['title']}\n{r['body']}\n{r['href']}" for r in resultados)
+    buscador = DDGS()
+    if noticias:
+        resultados = buscador.news(consulta, region="br-pt", max_results=6)
+        itens = [f"{r.get('date', '')[:10]} · {r.get('source', '')}: {r['title']}\n{r.get('body', '')}\n{r.get('url', '')}" for r in resultados]
+    else:
+        resultados = buscador.text(consulta, region="br-pt", max_results=6)
+        itens = [f"{r['title']}\n{r['body']}\n{r['href']}" for r in resultados]
+    if not itens:
+        return "A pesquisa não trouxe resultados. Diga ao usuário que não encontrou, sem inventar."
+    hoje = datetime.now().strftime("%d/%m/%Y")
+    return f"Resultados da pesquisa (hoje é {hoje}):\n\n" + "\n\n".join(itens)
+
+
+# Ferramentas que ficam em outros arquivos (registram-se ao serem importadas)
+from . import agenda, controle_pc, gmail, memoria, resumo  # noqa: E402,F401
