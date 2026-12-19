@@ -14,6 +14,8 @@ class Estado:
         self.mudo = False  # silenciado pelo botão: o microfone não escuta nada
         self.inicio = time.time()
         self.latencia: float | None = None
+        self.ignorado = ""  # última fala ouvida sem "Stark" (a tela mostra uma dica)
+        self.ignorado_em = 0.0
         self.versao_conversa = 0  # muda a cada mensagem nova; a interface só recarrega quando muda
 
     def definir_modo(self, modo: str) -> None:

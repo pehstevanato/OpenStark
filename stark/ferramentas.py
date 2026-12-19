@@ -233,6 +233,35 @@ def abrir_app(nome: str) -> str:
     return f"{atalho.stem} aberto."
 
 
+TECLAS_MIDIA = {  # teclas virtuais do Windows
+    "aumentar_volume": 0xAF, "diminuir_volume": 0xAE, "mudo": 0xAD,
+    "tocar_pausar": 0xB3, "proxima": 0xB0, "anterior": 0xB1,
+}
+
+
+@ferramenta(
+    "Controla o som e a música do PC: aumentar ou diminuir o volume, silenciar, tocar/pausar, próxima e anterior. "
+    "Use para qualquer pedido de volume ou de música tocando.",
+    acao=("string", "aumentar_volume, diminuir_volume, mudo, tocar_pausar, proxima ou anterior", True),
+    vezes=("integer", "Para volume: quantos passos de 2% (padrão 5, ou seja, 10%)", False),
+)
+def controlar_som(acao: str, vezes: int = 5) -> str:
+    if sys.platform != "win32":
+        return "Só sei controlar o som no Windows."
+    tecla = TECLAS_MIDIA.get(acao)
+    if tecla is None:
+        return f"Ação desconhecida: {acao}."
+    import ctypes
+
+    repeticoes = max(1, min(int(vezes or 5), 50)) if "volume" in acao else 1
+    for _ in range(repeticoes):
+        ctypes.windll.user32.keybd_event(tecla, 0, 0, 0)
+        ctypes.windll.user32.keybd_event(tecla, 0, 2, 0)  # 2 = soltar a tecla
+    nomes = {"aumentar_volume": f"Volume aumentado em {repeticoes * 2}%", "diminuir_volume": f"Volume diminuído em {repeticoes * 2}%",
+             "mudo": "Som silenciado/reativado", "tocar_pausar": "Tocar/pausar", "proxima": "Próxima faixa", "anterior": "Faixa anterior"}
+    return nomes[acao] + "."
+
+
 @ferramenta(
     "Abre um site no navegador. Se não for um endereço, pesquisa no Google.",
     endereco=("string", "Endereço (ex.: youtube.com) ou o que pesquisar", True),

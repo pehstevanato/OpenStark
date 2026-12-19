@@ -37,6 +37,7 @@ function montarNucleo() {
     linha.setAttribute('stroke', grande ? '#E3B85A' : 'rgba(227,184,90,.35)');
     linha.setAttribute('stroke-width', 1.2);
     linha.setAttribute('transform', `rotate(${i * 5} 130 130)`);
+    linha.style.animationDelay = `${(i / 72) * 2.4}s`; // ouvindo: as marcações acendem em volta, uma após a outra
     marcas.appendChild(linha);
   }
   const onda = $('onda');
@@ -56,6 +57,7 @@ function definirModo(modo) {
   app.className = `app modo-${modo}${mudo ? ' mudo' : ''} visual-${visual}`;
   $('ler-modo').textContent = mudo ? 'MUDO' : (NOMES_MODO[modo] || modo.toUpperCase());
   window.Holograma.definir(modo, mudo);
+  window.Cena.definir(modo, mudo);
 }
 
 function aplicarVisual(novo) {
@@ -63,6 +65,7 @@ function aplicarVisual(novo) {
   app.classList.remove('visual-nucleo', 'visual-holograma');
   app.classList.add(`visual-${visual}`);
   window.Holograma.ligar(visual === 'holograma');
+  window.Cena.ligar(visual === 'nucleo');
 }
 
 async function alternarVisual() {
@@ -78,6 +81,13 @@ function mostrarMudo(microfone) {
   }
   $('nucleo').disabled = !microfone;
   $('mudo-rotulo').textContent = !microfone ? 'MIC OFF' : mudo ? 'MIC MUDO' : 'MIC ATIVO';
+}
+
+function mostrarDica(texto) {
+  const dica = $('dica');
+  if (!texto) { dica.classList.remove('ativa'); return; }
+  dica.replaceChildren(`Ouvi “${texto.length > 60 ? texto.slice(0, 60) + '…' : texto}”. Comece com `, criar('b', '', '“Stark”'), ' para eu responder.');
+  dica.classList.add('ativa');
 }
 
 async function alternarMudo() {
@@ -104,6 +114,7 @@ async function atualizarEstado() {
     $('selo-modelo').textContent = e.modelo.split('/').pop().replace(/-/g, ' ').toUpperCase();
     $('selo-nucleo').className = 'selo verde';
     $('selo-nucleo').lastChild.textContent = 'NÚCLEO ONLINE';
+    mostrarDica(e.ignorado);
     if (e.versao_conversa !== versaoConversa) await carregarConversa();
   } catch {
     $('selo-nucleo').className = 'selo erro';
@@ -273,6 +284,7 @@ function relogio() {
 function iniciar() {
   montarNucleo();
   window.Holograma.iniciar($('holograma'));
+  window.Cena.iniciar($('cena'), $('nucleo'));
   api('/configuracoes').then((c) => aplicarVisual(c.STARK_VISUAL)).catch(() => {});
   relogio();
   $('form').addEventListener('submit', enviar);

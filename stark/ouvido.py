@@ -33,7 +33,7 @@ class Ouvido:
         from faster_whisper import WhisperModel
 
         self.stt = WhisperModel(
-            os.environ.get("STARK_STT_MODELO", "base"), device="cpu", compute_type="int8"
+            os.environ.get("STARK_STT_MODELO", "small"), device="cpu", compute_type="int8"  # small entende bem mais que base
         )
         self.limiar_minimo = float(os.environ.get("STARK_SENSIBILIDADE", "0.01"))
         self.fila: queue.Queue[np.ndarray] = queue.Queue()
@@ -107,6 +107,9 @@ class Ouvido:
                     return audio
 
     def transcrever(self, audio: np.ndarray) -> str:
+        import time
+
+        inicio = time.time()
         trechos, _ = self.stt.transcribe(
             audio,
             language="pt",
@@ -115,7 +118,9 @@ class Ouvido:
             hotwords="Stark",  # ajuda o Whisper a escrever "Stark" e não "estar"
             without_timestamps=True,
         )
-        return " ".join(t.text for t in trechos).strip()
+        texto = " ".join(t.text for t in trechos).strip()
+        print(f"[tempo] transcrição: {time.time() - inicio:.1f} s")
+        return texto
 
 
 def testar_ouvido() -> None:

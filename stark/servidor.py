@@ -50,9 +50,13 @@ def saude() -> dict:
 def conversar(pergunta: Pergunta) -> Resposta:
     """Manda uma mensagem e recebe a resposta do Stark."""
     try:
-        return Resposta(resposta=cerebro.responder(pergunta.mensagem))
+        texto = cerebro.responder(pergunta.mensagem)
     except RuntimeError as erro:
         raise HTTPException(status_code=502, detail=str(erro)) from erro
+    from .assistente import falar_resposta
+
+    falar_resposta(texto)
+    return Resposta(resposta=texto)
 
 
 @app.post("/esquecer")
@@ -73,9 +77,10 @@ def ver_estado() -> dict:
         "modo": estado.modo,
         "microfone": estado.microfone,
         "mudo": estado.mudo,
+        "ignorado": estado.ignorado if time.time() - estado.ignorado_em < 6 else "",
         "versao_conversa": estado.versao_conversa,
         "latencia": estado.latencia,
-        "modelo": modelo_atual(),
+        "modelo": cerebro.modelo or modelo_atual(),
         "ferramentas": len(REGISTRO),
     }
 
@@ -172,7 +177,7 @@ def salvar(novas: dict) -> dict:
     from . import assistente
 
     if assistente.assistente_atual and assistente.assistente_atual.ouvido:
-        assistente.assistente_atual.ouvido.limiar_minimo = float(os.environ["STARK_SENSIBILIDADE"])
+        assistente.assistente_atual.ouvido.limiar_minimo = float(os.environ.get("STARK_SENSIBILIDADE", "0.01"))
     _cache_clima["dados"] = None
     return {"status": "salvo", "reiniciar": reiniciar}
 

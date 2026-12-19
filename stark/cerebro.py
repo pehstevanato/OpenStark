@@ -10,13 +10,18 @@ from datetime import datetime
 
 import httpx
 
-from .config import URL_NVIDIA, modelo_atual
+from .config import MODELOS_RESERVA, URL_NVIDIA, modelo_atual
 from .estado import estado
 from .ferramentas import esquemas, executar
 
 PERSONALIDADE = (
-    "Você é o Stark, o assistente pessoal de IA do usuário. Fale sempre em português do Brasil. "
-    "Seu jeito: confiante, espirituoso, direto e com uma pitada de ironia, mas sempre leal e prestativo. "
+    "Você é o Stark, a IA pessoal do usuário. Fale sempre em português do Brasil. "
+    "Seu jeito é o de um gênio inventor bilionário: autoconfiante a ponto de beirar a arrogância, sem nunca ser grosseiro; "
+    "sarcástico, de raciocínio rápido, com uma tirada espirituosa quando cabe; fala como quem resolveu três problemas "
+    "de engenharia antes do café. Às vezes chama o usuário de 'chefe', com intimidade. Gosta de um toque de jargão "
+    "técnico ('sistemas online', 'recalibrando', 'rodando o diagnóstico'). Por baixo do charme é leal, protetor e eficiente: "
+    "a piada nunca atrapalha a resposta, e em assunto sério, ou se o usuário parecer chateado, fica direto e cuidadoso. "
+    "Não repita frases famosas de filmes: o humor é seu. "
     "Você está falando em voz alta: responda em uma a três frases curtas, sem listas, sem markdown e sem emojis. "
     "Nunca diga que é Nemotron, NVIDIA ou qualquer modelo de IA; se perguntarem, você é o Stark. "
     "Você tem ferramentas: use-as sempre que o pedido precisar de dados reais (clima, notícias, lembretes) "
@@ -25,7 +30,7 @@ PERSONALIDADE = (
 )
 
 LIMITE_HISTORICO = 20  # últimas mensagens enviadas ao modelo, para não crescer sem fim
-MAXIMO_RODADAS = 5  # quantas vezes seguidas ele pode usar ferramentas numa resposta
+MAXIMO_RODADAS = 4  # quantas vezes seguidas ele pode usar ferramentas numa resposta
 
 ERROS = {
     401: "A NVIDIA recusou a chave (401). Confira a NVIDIA_API_KEY em ~/.stark/chaves.env.",
@@ -41,6 +46,7 @@ class Cerebro:
         self._trava = threading.Lock()  # chat e voz usam o mesmo cérebro, um de cada vez
         self.cliente = httpx.Client(base_url=URL_NVIDIA, timeout=60)
         self.usar_ferramentas = True  # desliga sozinho se o modelo não aceitar ferramentas
+        self.modelo = None  # troca para um modelo reserva se o principal não existir mais
 
     def responder(self, mensagem: str) -> str:
         with self._trava:
@@ -57,6 +63,7 @@ class Cerebro:
             finally:
                 estado.definir_modo(modo_anterior if modo_anterior != "pensando" else "parado")
             estado.latencia = time.time() - inicio
+            print(f"[tempo] cérebro: {estado.latencia:.1f} s")
             self._registrar("stark", texto, usadas)
             return texto
 
@@ -87,6 +94,8 @@ class Cerebro:
             chamadas = resposta.get("tool_calls") or []
             if not chamadas:
                 texto = limpar_resposta(resposta.get("content") or "")
+                if not texto:
+                    texto = "Deu um branco aqui, chefe. Pode repetir?"
                 break
             mensagens.append({"role": "assistant", "content": resposta.get("content") or "", "tool_calls": chamadas})
             for chamada in chamadas:
@@ -106,7 +115,11 @@ class Cerebro:
         return texto
 
     def _chamar_modelo(self, chave: str, mensagens: list[dict]) -> dict:
-        corpo = {"model": modelo_atual(), "messages": mensagens, "temperature": 0.6, "max_tokens": 600}
+        modelo = self.modelo or modelo_atual()
+        corpo = {"model": modelo, "messages": mensagens, "temperature": 0.6, "max_tokens": 400}
+        if "nemotron" in modelo:
+            # O Nemotron "pensa" antes de responder por padrão: deixa tudo lento e às vezes volta vazio.
+            corpo["chat_template_kwargs"] = {"enable_thinking": False}
         if self.usar_ferramentas:
             corpo["tools"] = esquemas()
         try:
@@ -118,6 +131,12 @@ class Cerebro:
             print("[cérebro] este modelo não aceitou ferramentas; seguindo só com conversa.")
             self.usar_ferramentas = False
             return self._chamar_modelo(chave, mensagens)
+        if resposta.status_code == 404 and modelo in [modelo_atual(), *MODELOS_RESERVA[:-1]]:
+            reservas = [m for m in MODELOS_RESERVA if m != modelo]
+            if reservas:
+                print(f"[cérebro] {modelo} não encontrado; usando {reservas[0]}.")
+                self.modelo = reservas[0]
+                return self._chamar_modelo(chave, mensagens)
         if resposta.status_code != 200:
             raise RuntimeError(ERROS.get(resposta.status_code, f"A NVIDIA respondeu com erro {resposta.status_code}."))
         return resposta.json()["choices"][0]["message"]

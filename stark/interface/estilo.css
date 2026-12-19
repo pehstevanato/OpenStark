@@ -33,9 +33,7 @@ button:not(.nucleo) svg{fill:none;stroke:currentColor;stroke-width:1.6}
 .mudo-btn[aria-pressed=true]{border-color:#4A1D1A;background:rgba(179,38,30,.18);color:#F08A80}
 .mudo-btn[aria-pressed=true] .ic-mudo{display:block}.mudo-btn[aria-pressed=true] .ic-ativo{display:none}
 .mudo-btn:disabled{border-color:var(--linha);color:var(--fraco);cursor:not-allowed}
-.app.mudo .nucleo svg{opacity:.4;filter:grayscale(.7)}
-.app.mudo .halo{opacity:.15;animation:none}
-.app.mudo .radar{opacity:0}
+.app.mudo #marcas line{animation:none}
 .botoes{display:flex;gap:2px}
 .icone{width:44px;height:36px;background:transparent;border:0;color:#A9A6A0;display:flex;align-items:center;justify-content:center}
 .icone:hover{color:var(--texto);background:rgba(255,255,255,.05)}
@@ -51,7 +49,9 @@ button:not(.nucleo) svg{fill:none;stroke:currentColor;stroke-width:1.6}
 .visual-holograma .topo{border-bottom-color:transparent}
 .visual-holograma .lateral,.visual-holograma .cartao{text-shadow:0 1px 3px rgba(0,0,0,.9)}
 .visual-holograma #holograma,.visual-holograma .veu{display:block}
-.visual-holograma.mudo #holograma{filter:grayscale(1);opacity:.45}
+#cena{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none;z-index:0}
+.visual-nucleo #cena{display:block}
+.visual-nucleo .varre{display:none}
 .visual-holograma .msg .texto,.visual-holograma .ferramenta{text-shadow:0 1px 3px rgba(0,0,0,.9)}
 .visual-holograma .nucleo svg,.visual-holograma .halo,.visual-holograma .onda{visibility:hidden}
 .visual-holograma .painel-nucleo{grid-template-columns:150px 300px 150px}
@@ -71,15 +71,18 @@ button:not(.nucleo) svg{fill:none;stroke:currentColor;stroke-width:1.6}
 .halo{position:absolute;inset:30px;border-radius:50%;background:radial-gradient(circle,rgba(205,231,242,.22) 0%,rgba(179,38,30,.12) 45%,transparent 70%);opacity:.5}
 .brilho{filter:drop-shadow(0 0 18px rgba(205,231,242,.8))}
 .gira{transform-box:fill-box;transform-origin:center}
-.radar{opacity:0;transition:opacity .4s}
 .orbita{opacity:.4}
 .arco1{animation:giro 18s linear infinite}
 .arco2{animation:giro 26s linear infinite reverse}
+.arco3{animation:giro 40s linear infinite}
+.arco4{animation:giro 12s linear infinite reverse}
+.modo-ouvindo #marcas line{animation:marca 2.4s linear infinite}
+@keyframes marca{0%{opacity:1;stroke-width:2.6}18%,100%{opacity:.45;stroke-width:1.2}}
 
-.modo-ouvindo .radar{opacity:1;animation:giro 4s linear infinite}
 .modo-ouvindo .halo{animation:pulso 1.8s ease-in-out infinite}
 .modo-pensando .arco1{animation-duration:1.4s}
 .modo-pensando .arco2{animation-duration:2.2s}
+.modo-pensando .arco4{animation-duration:1.6s}
 .modo-pensando .orbita{opacity:1;animation:giro 1s linear infinite}
 .modo-pensando .halo{opacity:.8}
 .modo-falando .miolo{animation:bate .45s ease-in-out infinite alternate}
@@ -87,6 +90,9 @@ button:not(.nucleo) svg{fill:none;stroke:currentColor;stroke-width:1.6}
 .modo-falando .onda span{animation:barra .6s ease-in-out infinite alternate}
 
 .onda{flex-shrink:0;height:28px;display:flex;justify-content:center;align-items:center;gap:3px;margin-top:6px}
+.dica{flex-shrink:0;height:16px;margin:6px 0 0;text-align:center;font-size:11px;color:var(--fraco);opacity:0;transition:opacity .3s}
+.dica.ativa{opacity:1}
+.dica b{color:var(--ouro);font-weight:400}
 .onda span{width:3px;height:2px;transform-origin:center;transition:height .3s}
 .modo-falando .onda span{height:var(--h)}
 

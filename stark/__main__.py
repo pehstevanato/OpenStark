@@ -20,6 +20,14 @@ def preparar_saida() -> None:
         sys.stdout = sys.stderr = log
 
 
+def avisar_erro(texto: str) -> None:
+    print(texto)
+    if sys.platform == "win32":
+        import ctypes
+
+        ctypes.windll.user32.MessageBoxW(0, texto, "Stark: erro ao abrir", 0x10)
+
+
 def avisar_instancia_aberta() -> None:
     import httpx
 
@@ -71,10 +79,14 @@ def main() -> None:
             break
         time.sleep(0.1)
 
-    from .janela import abrir_janela
-
     print(f"Stark no ar. Interface em {url}")
-    abrir_janela(url, depurar=os.environ.get("STARK_DEBUG") == "1")
+    try:
+        from .janela import abrir_janela
+
+        abrir_janela(url, depurar=os.environ.get("STARK_DEBUG") == "1")
+    except ImportError as erro:  # sem terminal (pythonw), o erro precisa aparecer numa janela
+        avisar_erro(f"Falta instalar uma parte do Stark ({erro.name}).\n\nNa pasta do projeto, rode: uv sync")
+        raise
 
 
 if __name__ == "__main__":

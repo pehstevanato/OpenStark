@@ -31,8 +31,8 @@ def sintetizar(texto: str, voz: str | None = None) -> np.ndarray:
         comunicacao = edge_tts.Communicate(
             texto,
             voz or voz_atual(),
-            rate=os.environ.get("STARK_VELOCIDADE", "+0%"),
-            pitch=os.environ.get("STARK_TOM", "+0Hz"),
+            rate=os.environ.get("STARK_VELOCIDADE", "+8%"),  # um pouco mais rápido: soa mais seguro
+            pitch=os.environ.get("STARK_TOM", "-3Hz"),        # um pouco mais grave
         )
         partes = [c["data"] async for c in comunicacao.stream() if c["type"] == "audio"]
         return b"".join(partes)

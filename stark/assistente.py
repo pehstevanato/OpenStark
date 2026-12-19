@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import threading
+import time
 import unicodedata
 
 from . import lembretes, voz
@@ -13,7 +14,23 @@ from .ouvido import Ouvido
 
 # Como o Whisper costuma escrever "Stark" em português
 PADRAO_ATIVACAO = re.compile(r"\b(?:e?i?s?tar(?:k|ke|que|qui|c)|stark?)\b")
-ESPERA_PELO_PEDIDO = 6  # segundos esperando o pedido depois de "Stark" sozinho
+ESPERA_PELO_PEDIDO = 8  # segundos esperando o pedido depois de "Stark" sozinho
+JANELA_DE_CONVERSA = 10  # depois de responder, a próxima fala nesse tempo dispensa dizer "Stark"
+
+
+def bipe() -> None:
+    """Dois tons curtos e subindo: "estou ouvindo". Sai na hora, sem precisar de internet."""
+    import numpy as np
+    import sounddevice as sd
+
+    taxa = 24000
+    partes = []
+    for freq in (880, 1320):
+        t = np.arange(int(taxa * 0.07)) / taxa
+        envelope = np.minimum(1, np.minimum(t, t[::-1]) * 120)
+        partes.append(0.25 * np.sin(2 * np.pi * freq * t) * envelope)
+    sd.play(np.concatenate(partes).astype(np.float32), taxa)
+    sd.wait()
 
 
 def sem_acentos(texto: str) -> str:
@@ -41,6 +58,7 @@ class Assistente:
         self.cerebro = cerebro
         self.ouvido: Ouvido | None = None
         self.ouvir_agora = threading.Event()  # botão de microfone: a próxima fala já é o pedido
+        self.conversa_ate = 0.0  # até quando dá para continuar a conversa sem dizer "Stark"
 
     def falar(self, texto: str) -> None:
         """Fala sem se ouvir: pausa o microfone e descarta o eco depois."""
@@ -64,6 +82,7 @@ class Assistente:
             resposta = str(erro)
         print(f"Stark: {resposta}")
         self.falar(resposta)
+        self.conversa_ate = time.time() + JANELA_DE_CONVERSA
 
     def rodar(self) -> None:
         print("[voz] carregando o ouvido...")
@@ -79,20 +98,30 @@ class Assistente:
         while True:
             audio = self.ouvido.proxima_fala()
             texto = self.ouvido.transcrever(audio)
+            if texto:
+                print(f"[ouvido] {texto}")  # tudo o que ele entendeu, para ajustar a palavra "Stark" se precisar
             if self.ouvir_agora.is_set():  # pediu pelo botão: não precisa dizer "Stark"
                 self.ouvir_agora.clear()
                 if texto:
                     self.atender(texto)
                 continue
             pedido = separar_pedido(texto)
+            if pedido is None and texto and time.time() < self.conversa_ate:
+                pedido = texto  # continuação da conversa: não precisa repetir "Stark"
             if pedido is None:
-                continue  # conversa que não era com o Stark
+                if texto:  # a tela avisa que ouviu, mas faltou chamar pelo nome
+                    estado.ignorado, estado.ignorado_em = texto, time.time()
+                continue
             if not pedido:
-                self.falar("Pois não?")
+                self.ouvido.pausado.set()
+                bipe()
+                self.ouvido.limpar()
+                self.ouvido.pausado.clear()
                 audio = self.ouvido.proxima_fala(espera=ESPERA_PELO_PEDIDO)
                 if audio is None:
                     continue
                 pedido = self.ouvido.transcrever(audio)
+                print(f"[ouvido] {pedido}")
                 if not pedido:
                     continue
             self.atender(pedido)
@@ -110,6 +139,12 @@ def definir_mudo(mudo: bool) -> bool:
         assistente_atual.ouvido.limpar()
         assistente_atual.ouvido.mudo.clear()
     return True
+
+
+def falar_resposta(texto: str) -> None:
+    """Respostas do chat digitado também são faladas, quando a voz está ligada."""
+    if assistente_atual and assistente_atual.ouvido:
+        threading.Thread(target=assistente_atual.falar, args=(texto,), daemon=True).start()
 
 
 def escutar_pelo_botao() -> bool:

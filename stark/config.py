@@ -12,13 +12,15 @@ HOST = "127.0.0.1"  # só aceita conexões do próprio PC
 PORTA = 8787
 
 URL_NVIDIA = "https://integrate.api.nvidia.com/v1"
-MODELO_PADRAO = "nvidia/nemotron-3.5-lightning-30b-a3b"
+# Llama 4 Maverick: multilíngue (fala bem português) e rápido. O Nemotron Lightning não foi treinado em português.
+MODELO_PADRAO = "meta/llama-4-maverick-17b-128e-instruct"
+MODELOS_RESERVA = ["meta/llama-3.3-70b-instruct"]  # se o principal sair do ar (404)
 
 MODELO_ARQUIVO_CHAVES = """# Chaves do Stark. Este arquivo fica fora do repositório: nunca vai pro GitHub.
 NVIDIA_API_KEY=
 
 # Opcional: trocar o modelo da NVIDIA
-# STARK_MODELO=nvidia/nemotron-3.5-lightning-30b-a3b
+# STARK_MODELO=meta/llama-4-maverick-17b-128e-instruct
 
 # Cidade padrão para o clima
 # STARK_CIDADE=São Paulo
