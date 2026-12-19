@@ -12,9 +12,14 @@ HOST = "127.0.0.1"  # só aceita conexões do próprio PC
 PORTA = 8787
 
 URL_NVIDIA = "https://integrate.api.nvidia.com/v1"
-# Llama 4 Maverick: multilíngue (fala bem português) e rápido. O Nemotron Lightning não foi treinado em português.
-MODELO_PADRAO = "meta/llama-4-maverick-17b-128e-instruct"
-MODELOS_RESERVA = ["meta/llama-3.3-70b-instruct"]  # se o principal sair do ar (404)
+# A NVIDIA aposenta modelos (erro 410): os Llama e o Qwen 3.5 saíram do ar em jul/ago de 2026.
+# GLM 5.3 Flash: versão rápida, aceita ferramentas; o "pensar" vai no mínimo (reasoning_effort=low).
+MODELO_PADRAO = "z-ai/glm-5.3-flash"
+# Reservas, na ordem, se o principal sair do ar. Depois delas o Stark consulta a lista da NVIDIA.
+MODELOS_RESERVA = ["minimaxai/minimax-m3.1-flash", "nvidia/nemotron-3.5-bolt-e4b", "nvidia/nemotron-3.5-super-vl-120b-a12b"]
+# Ao abrir, o Stark testa estes modelos ao mesmo tempo e fica com o mais rápido que respondeu em português.
+# (Só quando STARK_MODELO não está definido no chaves.env.)
+MODELOS_CANDIDATOS = [MODELO_PADRAO, *MODELOS_RESERVA]
 
 MODELO_ARQUIVO_CHAVES = """# Chaves do Stark. Este arquivo fica fora do repositório: nunca vai pro GitHub.
 NVIDIA_API_KEY=
@@ -24,6 +29,17 @@ NVIDIA_API_KEY=
 
 # Cidade padrão para o clima
 # STARK_CIDADE=São Paulo
+
+# Gmail (ler e criar rascunhos; nunca envia). Use uma "senha de app" do Google:
+# myaccount.google.com > Segurança > Verificação em duas etapas > Senhas de app
+# GMAIL_ADDRESS=
+# GMAIL_APP_PASSWORD=
+
+# Google Agenda: Configurações da agenda > "Endereço secreto no formato iCal"
+# GOOGLE_CALENDAR_ICS=
+
+# Resumo da manhã ao abrir o Stark (5h às 12h, uma vez por dia). 0 desliga.
+# STARK_RESUMO_MANHA=1
 
 # Voz (veja as opções com: uv run python -m stark.voz --listar)
 # STARK_VOZ=pt-BR-AntonioNeural
