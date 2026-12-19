@@ -1,0 +1,298 @@
+// Interface do Stark: busca o estado no servidor local e desenha a tela.
+'use strict';
+
+const $ = (id) => document.getElementById(id);
+const app = $('app');
+const NOMES_MODO = { parado: 'EM ESPERA', ouvindo: 'OUVINDO', pensando: 'PENSANDO', falando: 'FALANDO' };
+let versaoConversa = -1;
+let enviando = false;
+
+async function api(caminho, opcoes = {}) {
+  const resposta = await fetch(caminho, {
+    headers: { 'Content-Type': 'application/json' },
+    ...opcoes,
+  });
+  const dados = await resposta.json().catch(() => ({}));
+  if (!resposta.ok) throw new Error(dados.detail || `Erro ${resposta.status}`);
+  return dados;
+}
+
+function criar(tag, classe, texto) {
+  const el = document.createElement(tag);
+  if (classe) el.className = classe;
+  if (texto !== undefined) el.textContent = texto;
+  return el;
+}
+
+// --- núcleo ---------------------------------------------------------------
+
+function montarNucleo() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const marcas = $('marcas');
+  for (let i = 0; i < 72; i++) {
+    const linha = document.createElementNS(ns, 'line');
+    const grande = i % 6 === 0;
+    linha.setAttribute('x1', 130); linha.setAttribute('y1', 4);
+    linha.setAttribute('x2', 130); linha.setAttribute('y2', grande ? 16 : 10);
+    linha.setAttribute('stroke', grande ? '#E3B85A' : 'rgba(227,184,90,.35)');
+    linha.setAttribute('stroke-width', 1.2);
+    linha.setAttribute('transform', `rotate(${i * 5} 130 130)`);
+    marcas.appendChild(linha);
+  }
+  const onda = $('onda');
+  for (let i = 0; i < 36; i++) {
+    const barra = criar('span');
+    barra.style.setProperty('--h', `${Math.round(8 + 20 * (1 - Math.abs(i - 17.5) / 18))}px`);
+    barra.style.background = i % 2 ? '#B3261E' : '#E3B85A';
+    barra.style.animationDelay = `${((i * 37) % 11) / 20}s`;
+    onda.appendChild(barra);
+  }
+}
+
+let mudo = false;
+let visual = 'nucleo';
+
+function definirModo(modo) {
+  app.className = `app modo-${modo}${mudo ? ' mudo' : ''} visual-${visual}`;
+  $('ler-modo').textContent = mudo ? 'MUDO' : (NOMES_MODO[modo] || modo.toUpperCase());
+  window.Holograma.definir(modo, mudo);
+}
+
+function aplicarVisual(novo) {
+  visual = novo === 'holograma' ? 'holograma' : 'nucleo';
+  app.classList.remove('visual-nucleo', 'visual-holograma');
+  app.classList.add(`visual-${visual}`);
+  window.Holograma.ligar(visual === 'holograma');
+}
+
+async function alternarVisual() {
+  const novo = visual === 'holograma' ? 'nucleo' : 'holograma';
+  aplicarVisual(novo);
+  api('/configuracoes', { method: 'POST', body: JSON.stringify({ STARK_VISUAL: novo }) }).catch(() => {});
+}
+
+function mostrarMudo(microfone) {
+  for (const botao of [$('btn-mudo'), $('btn-mudo-entrada')]) {
+    botao.disabled = !microfone;
+    botao.setAttribute('aria-pressed', String(mudo));
+  }
+  $('nucleo').disabled = !microfone;
+  $('mudo-rotulo').textContent = !microfone ? 'MIC OFF' : mudo ? 'MIC MUDO' : 'MIC ATIVO';
+}
+
+async function alternarMudo() {
+  try {
+    const r = await api('/microfone', { method: 'POST', body: JSON.stringify({ mudo: !mudo }) });
+    mudo = r.mudo;
+    atualizarEstado();
+  } catch { /* tenta de novo no próximo clique */ }
+}
+
+// --- estado e conversa ------------------------------------------------------
+
+async function atualizarEstado() {
+  try {
+    const e = await api('/estado');
+    mudo = e.mudo;
+    definirModo(enviando && e.modo === 'parado' ? 'pensando' : e.modo);
+    mostrarMudo(e.microfone);
+    $('ler-mic').textContent = !e.microfone ? 'DESLIGADO' : mudo ? 'MUDO' : 'ATIVO';
+    $('ler-mic').style.color = !e.microfone ? '#8E8A84' : mudo ? '#F08A80' : '#7FE0A8';
+    $('ler-ferramentas').textContent = `${e.ferramentas} / ${e.ferramentas}`;
+    $('ler-latencia').textContent = e.latencia ? `${e.latencia.toFixed(1).replace('.', ',')} s` : '--';
+    $('selo-latencia').textContent = `LINK NVIDIA · ${e.latencia ? Math.round(e.latencia * 1000) + ' ms' : '--'}`;
+    $('selo-modelo').textContent = e.modelo.split('/').pop().replace(/-/g, ' ').toUpperCase();
+    $('selo-nucleo').className = 'selo verde';
+    $('selo-nucleo').lastChild.textContent = 'NÚCLEO ONLINE';
+    if (e.versao_conversa !== versaoConversa) await carregarConversa();
+  } catch {
+    $('selo-nucleo').className = 'selo erro';
+    $('selo-nucleo').lastChild.textContent = 'SEM CONEXÃO';
+  }
+}
+
+function argumentosLegiveis(json) {
+  try {
+    const valores = Object.values(JSON.parse(json || '{}'));
+    return valores.map((v) => (typeof v === 'string' ? `"${v}"` : String(v))).join(', ');
+  } catch { return ''; }
+}
+
+function desenharMensagem(m) {
+  const fragmento = document.createDocumentFragment();
+  for (const f of m.ferramentas || []) {
+    const linha = criar('div', 'ferramenta');
+    linha.append(criar('span', 'seta', '› '), `${f.nome}(`, criar('span', 'arg', argumentosLegiveis(f.argumentos)), ') ');
+    linha.append(criar('span', f.ok ? 'ok' : 'falha', f.ok ? '✓' : '✗'), ` ${String(f.duracao).replace('.', ',')} s`);
+    fragmento.append(linha);
+  }
+  const bloco = criar('div', `msg ${m.autor}${m.erro ? ' erro' : ''}`);
+  bloco.append(criar('div', 'quem', `${m.autor === 'voce' ? 'VOCÊ' : 'STARK'} · ${m.hora}`));
+  bloco.append(criar('div', 'texto', m.texto));
+  fragmento.append(bloco);
+  return fragmento;
+}
+
+async function carregarConversa() {
+  const dados = await api('/historico');
+  versaoConversa = dados.versao;
+  const conversa = $('conversa');
+  conversa.replaceChildren();
+  if (!dados.mensagens.length) { const vazio = criar('p', 'vazio mono', 'Diga “Stark” ou digite um comando abaixo.'); vazio.id = 'vazio'; conversa.append(vazio); }
+  for (const m of dados.mensagens) conversa.append(desenharMensagem(m));
+  if (enviando) conversa.append(criar('div', 'pensando-agora', 'processando '));
+  conversa.scrollTop = conversa.scrollHeight;
+}
+
+async function enviar(evento) {
+  evento.preventDefault();
+  const campo = $('msg');
+  const texto = campo.value.trim();
+  if (!texto || enviando) return;
+  campo.value = '';
+  enviando = true;
+  definirModo('pensando');
+  const conversa = $('conversa');
+  $('vazio')?.remove();
+  conversa.append(desenharMensagem({ autor: 'voce', texto, hora: new Date().toTimeString().slice(0, 5) }));
+  conversa.append(criar('div', 'pensando-agora', 'processando '));
+  conversa.scrollTop = conversa.scrollHeight;
+  try {
+    await api('/conversar', { method: 'POST', body: JSON.stringify({ mensagem: texto }) });
+  } catch { /* o erro já vem registrado na conversa */ }
+  enviando = false;
+  await carregarConversa();
+  atualizarEstado();
+}
+
+// --- painel lateral -----------------------------------------------------------
+
+async function atualizarClima() {
+  try {
+    const c = await api('/clima');
+    $('clima-cidade').textContent = c.cidade.toUpperCase();
+    $('clima-temp').textContent = `${c.temperatura}°`;
+    $('clima-cond').textContent = c.condicao;
+    $('clima-dias').replaceChildren(...c.dias.map((d) => {
+      const dia = criar('div', 'dia');
+      const trilho = criar('div', 'trilho');
+      const barra = criar('div');
+      barra.style.width = `${d.chuva}%`;
+      trilho.append(barra);
+      dia.append(criar('div', 'n', d.nome), criar('div', 't', `${d.minima}/${d.maxima}°`), trilho, criar('div', 'c', `${d.chuva}%`));
+      return dia;
+    }));
+  } catch (erro) {
+    $('clima-cond').textContent = erro.message;
+  }
+}
+
+async function atualizarLembretes() {
+  try {
+    const itens = await api('/lembretes');
+    $('lembretes-total').textContent = String(itens.length).padStart(2, '0');
+    const lista = $('lembretes');
+    if (!itens.length) { lista.replaceChildren(criar('li', 'nenhum', 'Nenhum lembrete. Peça: “me lembra de…”')); return; }
+    lista.replaceChildren(...itens.map((l) => {
+      const li = criar('li');
+      const texto = criar('span', 't', l.texto);
+      texto.append(criar('span', 'f', l.falta));
+      const cancelar = criar('button');
+      cancelar.setAttribute('aria-label', `Cancelar lembrete ${l.texto}`);
+      cancelar.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+      cancelar.onclick = async () => { await api(`/lembretes/${l.id}`, { method: 'DELETE' }); atualizarLembretes(); };
+      li.append(criar('span', 'h', l.hora), texto, cancelar);
+      return li;
+    }));
+  } catch { /* tenta de novo na próxima volta */ }
+}
+
+function duracao(segundos) {
+  const h = Math.floor(segundos / 3600), m = Math.floor((segundos % 3600) / 60), s = segundos % 60;
+  return [h, m, s].map((n) => String(n).padStart(2, '0')).join(':');
+}
+
+async function atualizarTelemetria() {
+  try {
+    const t = await api('/telemetria');
+    $('tele-cpu').textContent = `${Math.round(t.cpu)}%`;
+    $('barra-cpu').style.width = `${t.cpu}%`;
+    $('tele-mem').textContent = `${t.memoria_usada.toFixed(1).replace('.', ',')} / ${Math.round(t.memoria_total)} GB`;
+    $('barra-mem').style.width = `${(t.memoria_usada / t.memoria_total) * 100}%`;
+    $('tele-voz').textContent = t.voz.replace(/^(\w+-\w+)-(\w+)Neural$/, '$2 · $1');
+    $('tele-online').textContent = duracao(t.online_ha);
+  } catch { /* idem */ }
+}
+
+// --- configurações ------------------------------------------------------------
+
+async function abrirConfig() {
+  const c = await api('/configuracoes');
+  const form = $('form-config');
+  form.STARK_CIDADE.value = c.STARK_CIDADE;
+  form.STARK_VOZ.value = c.STARK_VOZ;
+  form.STARK_SENSIBILIDADE.value = c.STARK_SENSIBILIDADE;
+  form.STARK_VOZ_ATIVA.checked = c.STARK_VOZ_ATIVA === '1';
+  form.STARK_VISUAL.value = c.STARK_VISUAL;
+  $('config-aviso').textContent = '';
+  $('config').showModal();
+}
+
+async function salvarConfig() {
+  const form = $('form-config');
+  try {
+    const r = await api('/configuracoes', {
+      method: 'POST',
+      body: JSON.stringify({
+        STARK_CIDADE: form.STARK_CIDADE.value,
+        STARK_VOZ: form.STARK_VOZ.value,
+        STARK_SENSIBILIDADE: form.STARK_SENSIBILIDADE.value.replace(',', '.'),
+        STARK_VOZ_ATIVA: form.STARK_VOZ_ATIVA.checked ? '1' : '0',
+        STARK_VISUAL: form.STARK_VISUAL.value,
+      }),
+    });
+    $('config-aviso').textContent = r.reiniciar.length ? 'Salvo. Reinicie o Stark para ligar/desligar a voz.' : 'Salvo.';
+    aplicarVisual(form.STARK_VISUAL.value);
+    atualizarClima(); atualizarTelemetria();
+    if (!r.reiniciar.length) setTimeout(() => $('config').close(), 700);
+  } catch (erro) {
+    $('config-aviso').textContent = erro.message;
+  }
+}
+
+// --- janela -------------------------------------------------------------------
+
+function chamarJanela(funcao) {
+  if (window.pywebview?.api?.[funcao]) window.pywebview.api[funcao]();
+}
+
+function relogio() {
+  $('relogio').textContent = new Date().toTimeString().slice(0, 8);
+}
+
+function iniciar() {
+  montarNucleo();
+  window.Holograma.iniciar($('holograma'));
+  api('/configuracoes').then((c) => aplicarVisual(c.STARK_VISUAL)).catch(() => {});
+  relogio();
+  $('form').addEventListener('submit', enviar);
+  $('btn-mudo-entrada').addEventListener('click', alternarMudo);
+  $('nucleo').addEventListener('click', alternarMudo);
+  $('btn-visual').addEventListener('click', alternarVisual);
+  $('btn-config').addEventListener('click', abrirConfig);
+  $('btn-mudo').addEventListener('click', alternarMudo);
+  $('config-salvar').addEventListener('click', salvarConfig);
+  $('config-esquecer').addEventListener('click', async () => { await api('/esquecer', { method: 'POST' }); $('config').close(); });
+  $('btn-minimizar').addEventListener('click', () => chamarJanela('minimizar'));
+  $('btn-fechar').addEventListener('click', () => chamarJanela('esconder'));
+
+  atualizarEstado(); atualizarClima(); atualizarLembretes(); atualizarTelemetria();
+  setInterval(relogio, 1000);
+  setInterval(atualizarEstado, 700);
+  setInterval(atualizarLembretes, 15000);
+  setInterval(atualizarTelemetria, 3000);
+  setInterval(atualizarClima, 10 * 60 * 1000);
+  $('msg').focus();
+}
+
+iniciar();

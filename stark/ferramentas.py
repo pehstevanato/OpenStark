@@ -86,6 +86,12 @@ CONDICOES = {
     cidade=("string", "Nome da cidade, ex.: São Paulo. Vazio = cidade do usuário.", False),
 )
 def ver_clima(cidade: str = "") -> str:
+    nome, previsao = buscar_clima(cidade)
+    return formatar_clima(nome, previsao)
+
+
+def buscar_clima(cidade: str = "") -> tuple[str, dict]:
+    """Devolve (nome da cidade, previsão do Open-Meteo). Erro se a cidade não existir."""
     cidade = cidade or os.environ.get("STARK_CIDADE", "São Paulo")
     with httpx.Client(timeout=15) as cliente:
         busca = cliente.get(
@@ -93,7 +99,7 @@ def ver_clima(cidade: str = "") -> str:
             params={"name": cidade, "count": 1, "language": "pt"},
         ).json()
         if not busca.get("results"):
-            return f"Não encontrei a cidade {cidade}."
+            raise ValueError(f"não encontrei a cidade {cidade}")
         lugar = busca["results"][0]
         previsao = cliente.get(
             "https://api.open-meteo.com/v1/forecast",
@@ -106,7 +112,7 @@ def ver_clima(cidade: str = "") -> str:
                 "forecast_days": 3,
             },
         ).json()
-    return formatar_clima(lugar["name"], previsao)
+    return lugar["name"], previsao
 
 
 def formatar_clima(cidade: str, previsao: dict) -> str:

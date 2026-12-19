@@ -5,11 +5,13 @@ from __future__ import annotations
 import os
 import re
 import threading
+import time
 from datetime import datetime
 
 import httpx
 
 from .config import URL_NVIDIA, modelo_atual
+from .estado import estado
 from .ferramentas import esquemas, executar
 
 PERSONALIDADE = (
@@ -34,16 +36,39 @@ ERROS = {
 
 class Cerebro:
     def __init__(self) -> None:
-        self.historico: list[dict] = []
+        self.historico: list[dict] = []  # o que vai para o modelo
+        self.registro: list[dict] = []  # o que a interface mostra (com as ferramentas usadas)
         self._trava = threading.Lock()  # chat e voz usam o mesmo cérebro, um de cada vez
         self.cliente = httpx.Client(base_url=URL_NVIDIA, timeout=60)
         self.usar_ferramentas = True  # desliga sozinho se o modelo não aceitar ferramentas
 
     def responder(self, mensagem: str) -> str:
         with self._trava:
-            return self._responder(mensagem)
+            modo_anterior = estado.modo
+            estado.definir_modo("pensando")
+            self._registrar("voce", mensagem)
+            inicio = time.time()
+            usadas: list[dict] = []
+            try:
+                texto = self._responder(mensagem, usadas)
+            except RuntimeError as erro:
+                self._registrar("stark", str(erro), usadas, erro=True)
+                raise
+            finally:
+                estado.definir_modo(modo_anterior if modo_anterior != "pensando" else "parado")
+            estado.latencia = time.time() - inicio
+            self._registrar("stark", texto, usadas)
+            return texto
 
-    def _responder(self, mensagem: str) -> str:
+    def _registrar(self, autor: str, texto: str, ferramentas: list[dict] | None = None, erro: bool = False) -> None:
+        self.registro.append(
+            {"autor": autor, "texto": texto, "hora": datetime.now().strftime("%H:%M"),
+             "ferramentas": ferramentas or [], "erro": erro}
+        )
+        self.registro = self.registro[-200:]
+        estado.versao_conversa += 1
+
+    def _responder(self, mensagem: str, usadas: list[dict]) -> str:
         chave = os.environ.get("NVIDIA_API_KEY")
         if not chave:
             raise RuntimeError("Falta a NVIDIA_API_KEY em ~/.stark/chaves.env.")
@@ -68,7 +93,11 @@ class Cerebro:
                 nome = chamada["function"]["name"]
                 argumentos = chamada["function"].get("arguments")
                 print(f"[ferramenta] {nome} {argumentos}")
-                mensagens.append({"role": "tool", "tool_call_id": chamada["id"], "content": executar(nome, argumentos)})
+                inicio = time.time()
+                resultado = executar(nome, argumentos)
+                usadas.append({"nome": nome, "argumentos": argumentos or "{}", "ok": not resultado.startswith("Erro"),
+                               "duracao": round(time.time() - inicio, 1)})
+                mensagens.append({"role": "tool", "tool_call_id": chamada["id"], "content": resultado})
         else:
             texto = "Me enrolei com as ferramentas. Pode pedir de outro jeito?"
 
@@ -96,6 +125,8 @@ class Cerebro:
     def esquecer(self) -> None:
         with self._trava:
             self.historico.clear()
+            self.registro.clear()
+            estado.versao_conversa += 1
 
 
 def limpar_resposta(texto: str) -> str:

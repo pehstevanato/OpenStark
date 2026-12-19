@@ -37,11 +37,12 @@ class Ouvido:
         )
         self.limiar_minimo = float(os.environ.get("STARK_SENSIBILIDADE", "0.01"))
         self.fila: queue.Queue[np.ndarray] = queue.Queue()
-        self.pausado = threading.Event()
+        self.pausado = threading.Event()  # enquanto o Stark fala, para não se ouvir
+        self.mudo = threading.Event()  # botão de mudo: ignora tudo até reativar
         self.fluxo = None
 
     def _receber_audio(self, dados, _quadros, _tempo, _status) -> None:
-        if not self.pausado.is_set():
+        if not self.pausado.is_set() and not self.mudo.is_set():
             self.fila.put(dados[:, 0].copy())
 
     def iniciar(self) -> None:

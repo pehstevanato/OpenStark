@@ -1,0 +1,13 @@
+OpenStark
+Projeto pessoal, não comercial.
+
+O visual "Holograma" (stark/interface/holograma/index.html) é adaptado do
+"Sentinel Mode" do Open Ultron (https://github.com/codeWithNitish01/OpenUltron),
+Copyright 2026 Nitish, usado sob a Apache License 2.0 (cópia em
+licencas/Apache-2.0-OpenUltron.txt). Alterações: cores (paleta do Stark),
+textos e a ligação com a interface do Stark.
+
+Esse visual usa a varredura de cabeça "Lee Perry-Smith" de Lee Perry-Smith
+(Infinite Realities), sob Creative Commons Attribution 3.0
+(https://creativecommons.org/licenses/by/3.0/), carregada dos exemplos do
+three.js. three.js é (c) dos autores do three.js, licença MIT.

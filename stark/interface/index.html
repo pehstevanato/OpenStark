@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Stark</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div class="app modo-parado" id="app">
+  <iframe id="holograma" title="Holograma do Stark" aria-hidden="true" tabindex="-1" src="about:blank"></iframe>
+  <div class="veu" aria-hidden="true"></div>
+  <div class="varre" aria-hidden="true"></div>
+
+  <header class="topo pywebview-drag-region">
+    <div class="marca"><span class="nome">STARK</span><span class="sub mono">SISTEMA PESSOAL · v0.1</span></div>
+    <div class="selos mono">
+      <span class="selo verde" id="selo-nucleo"><i></i>NÚCLEO ONLINE</span>
+      <span class="selo" id="selo-latencia">LINK NVIDIA · --</span>
+      <span class="selo" id="selo-modelo">--</span>
+    </div>
+    <button class="mudo-btn mono" id="btn-mudo" aria-pressed="false" aria-label="Microfone: ativar ou silenciar">
+      <svg class="ic-ativo" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      <svg class="ic-mudo" viewBox="0 0 24 24"><path d="M3 3l18 18M9 9v2a3 3 0 0 0 5.1 2.1M15 9.3V6a3 3 0 0 0-5.7-1.3M5 11a7 7 0 0 0 11.5 5.4M19 11a7 7 0 0 1-.6 2.8M12 18v3"/></svg>
+      <span id="mudo-rotulo">MIC --</span>
+    </button>
+    <span class="relogio mono" id="relogio">--:--:--</span>
+    <div class="botoes">
+      <button class="icone" id="btn-visual" aria-label="Trocar visual: núcleo ou holograma" title="Núcleo / Holograma"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button>
+      <button class="icone" id="btn-config" aria-label="Configurações"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
+      <button class="icone" id="btn-minimizar" aria-label="Minimizar"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      <button class="icone" id="btn-fechar" aria-label="Fechar para a bandeja"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+  </header>
+
+  <div class="corpo">
+    <main class="principal">
+      <section class="painel-nucleo">
+        <div class="leituras direita mono">
+          <div><small>MODO</small><b class="ouro" id="ler-modo">EM ESPERA</b></div>
+          <div><small>LATÊNCIA</small><b id="ler-latencia">--</b></div>
+          <div class="linha-esq"></div>
+        </div>
+        <button type="button" class="nucleo" id="nucleo" aria-label="Microfone: ativar ou silenciar" title="Clique para silenciar ou ativar o microfone">
+          <div class="halo"></div>
+          <svg viewBox="0 0 260 260" aria-hidden="true">
+            <defs>
+              <linearGradient id="varredura" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#CDE7F2" stop-opacity="0"/><stop offset="1" stop-color="#CDE7F2" stop-opacity=".22"/></linearGradient>
+              <radialGradient id="grad-nucleo"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".45" stop-color="#CDE7F2"/><stop offset="1" stop-color="#5FA9CB"/></radialGradient>
+            </defs>
+            <g id="marcas"></g>
+            <g class="radar gira"><path d="M130 130 L130 22 A108 108 0 0 1 206 54 Z" fill="url(#varredura)"/></g>
+            <g class="arco1 gira"><circle cx="130" cy="130" r="100" fill="none" stroke="#E3B85A" stroke-width="2" stroke-dasharray="120 40 30 40 60 338"/></g>
+            <g class="arco2 gira"><circle cx="130" cy="130" r="86" fill="none" stroke="#B3261E" stroke-width="5" stroke-dasharray="70 18" opacity=".9"/></g>
+            <circle cx="130" cy="130" r="72" fill="none" stroke="#E3B85A" stroke-width="1" stroke-dasharray="2 6" opacity=".6"/>
+            <g class="orbita gira"><circle cx="130" cy="130" r="62" fill="none"/><circle cx="130" cy="68" r="3" fill="#CDE7F2"/></g>
+            <g class="miolo gira">
+              <circle cx="130" cy="130" r="46" fill="none" stroke="#B3261E" stroke-width="2"/>
+              <circle cx="130" cy="130" r="34" fill="url(#grad-nucleo)" class="brilho"/>
+            </g>
+          </svg>
+        </button>
+        <div class="leituras mono">
+          <div><small>MICROFONE</small><b id="ler-mic">--</b></div>
+          <div><small>FERRAMENTAS</small><b id="ler-ferramentas">--</b></div>
+          <div class="linha-dir"></div>
+        </div>
+      </section>
+      <div class="onda" id="onda" aria-hidden="true"></div>
+
+      <section class="conversa" id="conversa" aria-label="Conversa" aria-live="polite">
+        <p class="vazio mono" id="vazio">Diga “Stark” ou digite um comando abaixo.</p>
+      </section>
+
+      <form class="hud entrada" id="form">
+        <span class="prompt mono" aria-hidden="true">&gt;</span>
+        <label for="msg" class="oculto">Comando para o Stark</label>
+        <input id="msg" autocomplete="off" placeholder="Digite um comando ou diga “Stark”…">
+        <button type="button" class="btn-mic" id="btn-mudo-entrada" aria-pressed="false" aria-label="Microfone: ativar ou silenciar" title="Silenciar / ativar microfone"><svg class="ic-ativo" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><svg class="ic-mudo" viewBox="0 0 24 24"><path d="M3 3l18 18M9 9v2a3 3 0 0 0 5.1 2.1M15 9.3V6a3 3 0 0 0-5.7-1.3M5 11a7 7 0 0 0 11.5 5.4M19 11a7 7 0 0 1-.6 2.8M12 18v3"/></svg></button>
+        <button type="submit" class="btn-enviar" aria-label="Enviar"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </form>
+    </main>
+
+    <aside class="lateral">
+      <section class="hud cartao">
+        <h2 class="mono"><span>CLIMA</span><span class="ouro" id="clima-cidade">--</span></h2>
+        <div class="clima-agora"><span class="temp" id="clima-temp">--°</span><span id="clima-cond">Carregando…</span></div>
+        <div class="dias" id="clima-dias"></div>
+      </section>
+      <section class="hud cartao">
+        <h2 class="mono"><span>LEMBRETES</span><span class="ouro" id="lembretes-total">00</span></h2>
+        <ul class="lembretes" id="lembretes"></ul>
+      </section>
+      <section class="hud cartao">
+        <h2 class="mono"><span>TELEMETRIA</span></h2>
+        <div class="tele mono">
+          <div><div class="par"><span>CPU</span><span id="tele-cpu">--</span></div><div class="trilho"><div id="barra-cpu"></div></div></div>
+          <div><div class="par"><span>MEMÓRIA</span><span id="tele-mem">--</span></div><div class="trilho"><div id="barra-mem"></div></div></div>
+          <div class="par"><span>VOZ</span><b id="tele-voz">--</b></div>
+          <div class="par"><span>ONLINE HÁ</span><b id="tele-online">--</b></div>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <dialog id="config" class="hud">
+    <form method="dialog" id="form-config">
+      <h2 class="mono"><span>CONFIGURAÇÕES</span></h2>
+      <label>Cidade do clima<input name="STARK_CIDADE" maxlength="60"></label>
+      <label>Voz <small>(ex.: pt-BR-AntonioNeural)</small><input name="STARK_VOZ"></label>
+      <label>Sensibilidade do microfone <small>(maior = precisa falar mais alto)</small><input name="STARK_SENSIBILIDADE" inputmode="decimal"></label>
+      <label>Visual<select name="STARK_VISUAL"><option value="nucleo">Núcleo</option><option value="holograma">Holograma</option></select></label>
+      <label class="linha"><input type="checkbox" name="STARK_VOZ_ATIVA"> Voz ligada <small>(vale ao reiniciar)</small></label>
+      <p class="aviso mono" id="config-aviso"></p>
+      <div class="acoes">
+        <button type="button" id="config-esquecer" class="secundario">Apagar conversa</button>
+        <span></span>
+        <button value="cancelar" class="secundario">Cancelar</button>
+        <button type="button" id="config-salvar" class="primario">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+</div>
+<script src="holograma.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

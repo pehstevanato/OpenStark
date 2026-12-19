@@ -38,7 +38,20 @@ O modelo recebe a lista de ferramentas, decide quando usar, e o Python executa (
 
 Para criar uma ferramenta nova, basta escrever uma função com `@ferramenta(...)`.
 
+## Fase 4: o app
+
+- Janela própria (pywebview, motor do Edge que já vem no Windows), sem moldura: a barra de cima é do Stark
+- Interface em `stark/interface/` (HTML, CSS e JS puros), com dados ao vivo do servidor
+- Núcleo animado conforme o estado: em espera, ouvindo, pensando, falando
+- Fechar a janela esconde o Stark perto do relógio; "Sair" pelo ícone encerra
+- Abrir o Stark de novo traz a janela que já está aberta
+- Configurações na tela (engrenagem): cidade, voz, sensibilidade, voz ligada, visual
+- Mudo: botão ao lado do campo de texto, no topo, clicando no núcleo/holograma ou pelo ícone na bandeja
+- Dois visuais: **Núcleo** (anéis) ou **Holograma** 3D (`stark/interface/holograma/`, adaptado do Sentinel do Open Ultron; precisa de internet para baixar o three.js e o modelo da cabeça)
+
 ## Como rodar
+
+Dois cliques em **`Iniciar Stark.cmd`** (só a janela), ou, para ver as mensagens no terminal:
 
 ```powershell
 uv run stark
@@ -66,4 +79,12 @@ uv run python -m stark.conversa
 | `stark/voz.py` | Texto para fala |
 | `stark/ferramentas.py` | Ferramentas que o modelo pode usar |
 | `stark/lembretes.py` | Agenda de lembretes e avisos |
+| `stark/janela.py` | Janela do app e ícone na bandeja |
+| `stark/estado.py` | Estado ao vivo (modo do núcleo, latência) |
+| `stark/configuracoes.py` | Configurações salvas pela interface |
+| `stark/interface/` | A tela do app (`holograma.js` liga a tela ao holograma 3D) |
 | `stark/assistente.py` | Ciclo de voz: "Stark" → pedido → resposta falada |
+
+## Créditos
+
+Veja `NOTICE`: o visual Holograma é adaptado do Open Ultron (Apache 2.0) e usa a varredura de cabeça Lee Perry-Smith (CC BY 3.0).

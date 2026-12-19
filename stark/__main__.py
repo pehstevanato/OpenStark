@@ -1,23 +1,44 @@
-"""Ponto de entrada: `uv run stark`."""
+"""Ponto de entrada: `uv run stark` (com terminal) ou `Iniciar Stark.cmd` (só a janela)."""
 
 from __future__ import annotations
 
 import locale
 import os
 import sys
+import threading
+import time
 
-from .config import ARQUIVO_CHAVES, HOST, PORTA, carregar_chaves
+from .config import ARQUIVO_CHAVES, HOST, PASTA_STARK, PORTA, carregar_chaves
 from .instancia import garantir_instancia_unica
 
 
+def preparar_saida() -> None:
+    """Sem terminal (pythonw), as mensagens vão para ~/.stark/stark.log."""
+    if sys.stdout is None or sys.stderr is None:
+        PASTA_STARK.mkdir(exist_ok=True)
+        log = open(PASTA_STARK / "stark.log", "a", encoding="utf-8", buffering=1)
+        sys.stdout = sys.stderr = log
+
+
+def avisar_instancia_aberta() -> None:
+    import httpx
+
+    try:
+        httpx.post(f"http://{HOST}:{PORTA}/mostrar", timeout=2)
+    except httpx.HTTPError:
+        pass
+    print("O Stark já está rodando. Trouxe a janela para frente.")
+
+
 def main() -> None:
+    preparar_saida()
     try:
         locale.setlocale(locale.LC_TIME, "pt_BR.UTF-8" if sys.platform != "win32" else "Portuguese_Brazil")
     except locale.Error:
         pass  # sem o português instalado, os dias da semana ficam em inglês
 
     if not garantir_instancia_unica():
-        print("O Stark já está rodando. Não vou abrir outro.")
+        avisar_instancia_aberta()
         sys.exit(0)
 
     if not carregar_chaves():
@@ -36,8 +57,24 @@ def main() -> None:
 
         iniciar_voz(cerebro)  # chat e voz dividem o mesmo cérebro e a mesma memória
 
-    print(f"Stark no ar. Teste em http://{HOST}:{PORTA}/docs")
-    uvicorn.run(app, host=HOST, port=PORTA, log_level="warning")
+    servidor = uvicorn.Server(uvicorn.Config(app, host=HOST, port=PORTA, log_level="warning"))
+    url = f"http://{HOST}:{PORTA}/"
+
+    if os.environ.get("STARK_JANELA", "1") == "0":  # só servidor, como na fase 1
+        print(f"Stark no ar (sem janela). Interface em {url}")
+        servidor.run()
+        return
+
+    threading.Thread(target=servidor.run, name="stark-servidor", daemon=True).start()
+    for _ in range(100):  # espera o servidor subir antes de abrir a janela
+        if servidor.started:
+            break
+        time.sleep(0.1)
+
+    from .janela import abrir_janela
+
+    print(f"Stark no ar. Interface em {url}")
+    abrir_janela(url, depurar=os.environ.get("STARK_DEBUG") == "1")
 
 
 if __name__ == "__main__":

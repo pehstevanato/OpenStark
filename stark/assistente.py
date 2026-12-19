@@ -7,6 +7,7 @@ import threading
 import unicodedata
 
 from . import lembretes, voz
+from .estado import estado
 from .cerebro import Cerebro
 from .ouvido import Ouvido
 
@@ -32,15 +33,20 @@ def separar_pedido(texto: str) -> str | None:
     return resto.strip(" ,.!?;:-")
 
 
+assistente_atual: "Assistente | None" = None  # a interface usa para o botão de microfone
+
+
 class Assistente:
     def __init__(self, cerebro: Cerebro) -> None:
         self.cerebro = cerebro
         self.ouvido: Ouvido | None = None
+        self.ouvir_agora = threading.Event()  # botão de microfone: a próxima fala já é o pedido
 
     def falar(self, texto: str) -> None:
         """Fala sem se ouvir: pausa o microfone e descarta o eco depois."""
         assert self.ouvido
         self.ouvido.pausado.set()
+        estado.definir_modo("falando")
         try:
             voz.falar(texto)
         except Exception as erro:  # sem internet, voz inválida...
@@ -48,6 +54,7 @@ class Assistente:
         finally:
             self.ouvido.limpar()
             self.ouvido.pausado.clear()
+            estado.definir_modo("ouvindo")
 
     def atender(self, pedido: str) -> None:
         print(f"Você: {pedido}")
@@ -63,11 +70,20 @@ class Assistente:
         self.ouvido = Ouvido()
         self.ouvido.iniciar()
         lembretes.falar_em_voz = self.falar  # lembretes também são falados
+        global assistente_atual
+        assistente_atual = self
+        estado.microfone = True
+        estado.definir_modo("ouvindo")
         print('[voz] pronto. Diga "Stark" e o seu pedido.')
 
         while True:
             audio = self.ouvido.proxima_fala()
             texto = self.ouvido.transcrever(audio)
+            if self.ouvir_agora.is_set():  # pediu pelo botão: não precisa dizer "Stark"
+                self.ouvir_agora.clear()
+                if texto:
+                    self.atender(texto)
+                continue
             pedido = separar_pedido(texto)
             if pedido is None:
                 continue  # conversa que não era com o Stark
@@ -82,6 +98,29 @@ class Assistente:
             self.atender(pedido)
 
 
+def definir_mudo(mudo: bool) -> bool:
+    """Botão de mudo: com o microfone silenciado, o Stark não escuta nem a palavra "Stark"."""
+    estado.mudo = mudo
+    if not assistente_atual or not assistente_atual.ouvido:
+        return False
+    if mudo:
+        assistente_atual.ouvido.mudo.set()
+        assistente_atual.ouvir_agora.clear()
+    else:
+        assistente_atual.ouvido.limpar()
+        assistente_atual.ouvido.mudo.clear()
+    return True
+
+
+def escutar_pelo_botao() -> bool:
+    """Botão de microfone da interface: avisa que está ouvindo e trata a próxima fala como pedido."""
+    if not assistente_atual or estado.mudo:
+        return False
+    assistente_atual.ouvir_agora.set()
+    threading.Thread(target=assistente_atual.falar, args=("Pode falar.",), daemon=True).start()
+    return True
+
+
 def iniciar_voz(cerebro: Cerebro) -> None:
     """Roda o ciclo de voz em segundo plano, sem travar o servidor."""
 
@@ -90,5 +129,7 @@ def iniciar_voz(cerebro: Cerebro) -> None:
             Assistente(cerebro).rodar()
         except Exception as erro:
             print(f"[voz] desligada por erro: {erro}. O chat continua funcionando.")
+            estado.microfone = False
+            estado.definir_modo("parado")
 
     threading.Thread(target=rodar_com_seguranca, name="stark-voz", daemon=True).start()
