@@ -280,6 +280,7 @@ async function abrirConfig() {
   form.STARK_XTTS_LICENCA.checked = c.STARK_XTTS_LICENCA === '1';
   form.STARK_INTERROMPER.checked = c.STARK_INTERROMPER === '1';
   form.STARK_SENSIBILIDADE.value = c.STARK_SENSIBILIDADE;
+  form.STARK_BOLINHA.checked = c.STARK_BOLINHA === '1';
   form.STARK_VOZ_ATIVA.checked = c.STARK_VOZ_ATIVA === '1';
   form.STARK_VISUAL.value = c.STARK_VISUAL;
   try {
@@ -310,6 +311,7 @@ async function salvarConfig() {
         STARK_XTTS_LICENCA: form.STARK_XTTS_LICENCA.checked ? '1' : '0',
         STARK_INTERROMPER: form.STARK_INTERROMPER.checked ? '1' : '0',
         STARK_SENSIBILIDADE: form.STARK_SENSIBILIDADE.value.replace(',', '.'),
+        STARK_BOLINHA: form.STARK_BOLINHA.checked ? '1' : '0',
         STARK_VOZ_ATIVA: form.STARK_VOZ_ATIVA.checked ? '1' : '0',
         STARK_VISUAL: form.STARK_VISUAL.value,
       }),

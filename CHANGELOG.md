@@ -1,9 +1,15 @@
 # Changelog
 
+## Próxima versão
+
+- **Bolinha no canto da tela:** uma bolinha redonda, sempre no topo, no canto inferior direito. Muda de cor e animação conforme o Stark espera, ouve, pensa, fala ou está no mudo. Clicar abre a janela, arrastar muda de lugar, e some da barra de tarefas. Aparece também quando o Stark inicia com o Windows (só na bandeja). Liga e desliga em Configurações ("Bolinha no canto da tela") ou no menu da bandeja.
+
 ## v0.3.0 — 2026-12-21
 
 ### Novidades
 
+- **Personalidade de resenha:** conversa de amigo, zoeiro, e só chama de "chefe" bem de vez em quando.
+- **Pesquisa por conta própria:** se você citar algo que ele não conhece, ele procura na web antes de comentar, sem você pedir.
 - **Mover a janela:** é só arrastar pela barra de cima (antes só dava para maximizar e redimensionar).
 - **Iniciar com o Windows:** caixa nas configurações. Ao ligar o PC o Stark abre só na bandeja, perto do relógio, sem janela por cima do que você está fazendo.
 - **Tela 100% offline:** as fontes, o three.js e o modelo 3D do holograma agora ficam em `stark/interface/vendor/` (antes vinham do Google Fonts e do jsDelivr). Teste automático garante que a tela não chama a internet.

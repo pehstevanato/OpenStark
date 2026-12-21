@@ -25,6 +25,7 @@ app = FastAPI(title="Stark", version=__version__, description="API do assistente
 cerebro = Cerebro()
 PASTA_INTERFACE = Path(__file__).parent / "interface"
 ao_mostrar = None  # a janela preenche: traz o app para frente quando abrem o Stark de novo
+ao_bolinha = None  # a janela preenche: liga e desliga a bolinha do canto da tela
 
 DIAS = ["SEG", "TER", "QUA", "QUI", "SEX", "SÁB", "DOM"]
 _cache_clima: dict = {"quando": 0.0, "cidade": "", "dados": None}
@@ -261,6 +262,8 @@ def salvar(novas: dict) -> dict:
 
     if assistente.assistente_atual and assistente.assistente_atual.ouvido:
         assistente.assistente_atual.ouvido.limiar_minimo = float(os.environ.get("STARK_SENSIBILIDADE", "0.01"))
+    if "STARK_BOLINHA" in novas and ao_bolinha:
+        ao_bolinha(os.environ.get("STARK_BOLINHA", "1") == "1")
     _cache_clima["dados"] = None
     return {"status": "salvo", "reiniciar": reiniciar}
 

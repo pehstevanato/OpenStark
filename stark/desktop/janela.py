@@ -1,7 +1,8 @@
-"""Janela do Stark (pywebview), o HUD em modo overlay e o ícone perto do relógio (pystray)."""
+"""Janela do Stark (pywebview), o HUD em modo overlay, a bolinha no canto da tela e o ícone perto do relógio (pystray)."""
 
 from __future__ import annotations
 
+import os
 import threading
 from pathlib import Path
 
@@ -11,6 +12,8 @@ from stark.nucleo.estado import estado
 
 TITULO = "Stark"
 TITULO_HUD = "Stark HUD"
+TITULO_BOLINHA = "Stark Bolinha"
+TAMANHO_BOLINHA = 88
 
 TAMANHO_MINIMO = (1040, 680)
 ATALHO_HUD = "H"  # Ctrl+Alt+H liga e desliga o HUD
@@ -18,10 +21,12 @@ ICONE = Path(__file__).resolve().parent.parent / "recursos" / "stark.ico"
 
 janela = None
 hud = None
+bolinha = None
 icone = None
 _saindo = False
 _url = ""
 _trava_hud = threading.Lock()
+_trava_bolinha = threading.Lock()
 _janela_estava_visivel = True
 _moldura = {"estado": "normal", "antes": None}  # normal | maximizada | tela_cheia
 _hud_hwnd = {"valor": 0, "recorte": [], "referencia": 0, "avisos": 0}
@@ -78,6 +83,16 @@ class Ponte:
 
     def alternar_hud(self) -> bool:
         return alternar_hud()
+
+
+class PonteBolinha:
+    """O que a bolinha pode pedir: abrir a janela do Stark ou ser arrastada pela tela."""
+
+    def abrir(self) -> None:
+        mostrar()
+
+    def mover(self) -> None:
+        win32.mover_com_mouse(win32.achar_janela(TITULO_BOLINHA, tentativas=1))
 
 
 def _hwnd() -> int:
@@ -176,6 +191,69 @@ def definir_hud(ligar: bool) -> str:
         return "O HUD já está " + ("ligado." if ligar else "desligado.")
 
 
+# --- bolinha no canto da tela ------------------------------------------------------
+
+
+def bolinha_ligada() -> bool:
+    return bolinha is not None
+
+
+def definir_bolinha(ligar: bool) -> bool:
+    """Liga ou desliga a bolinha: uma janelinha redonda, sempre no topo, no canto inferior direito.
+    Ela mostra o que o Stark está fazendo; clicar abre a janela e arrastar muda de lugar."""
+    global bolinha
+    import webview
+
+    with _trava_bolinha:
+        if ligar and bolinha is None:
+            bolinha = webview.create_window(
+                TITULO_BOLINHA,
+                _url + "bolinha.html",
+                frameless=True,
+                on_top=True,
+                easy_drag=False,
+                resizable=False,
+                shadow=False,
+                focus=False,
+                background_color="#07080A",
+                x=-30000,
+                y=-30000,
+                width=TAMANHO_BOLINHA,
+                height=TAMANHO_BOLINHA,
+                js_api=PonteBolinha(),
+            )
+            threading.Thread(target=_preparar_bolinha, daemon=True, name="stark-bolinha").start()
+        elif not ligar and bolinha is not None:
+            alvo, bolinha = bolinha, None
+            alvo.destroy()
+    return bolinha is not None
+
+
+def _preparar_bolinha() -> None:
+    """Espera a janela aparecer, deixa redonda, tira da barra de tarefas e encosta no canto."""
+    import time
+
+    try:
+        hwnd = win32.achar_janela(TITULO_BOLINHA, tentativas=150)
+        if not hwnd:
+            print("[bolinha] não achei a janela.")
+            return
+        for _ in range(100):  # antes de aparecer, o pywebview desfaz qualquer posição
+            if win32.visivel(hwnd):
+                break
+            time.sleep(0.1)
+        time.sleep(0.3)
+        win32.janela_de_fundo(hwnd)
+        win32.recortar_elipse(hwnd)
+        win32.encostar_no_canto(hwnd, win32.achar_janela(TITULO, tentativas=1))
+    except Exception as erro:
+        print(f"[bolinha] erro ao preparar: {erro}")
+
+
+def alternar_bolinha() -> None:
+    definir_bolinha(bolinha is None)
+
+
 # --- janela principal e bandeja ----------------------------------------------------
 
 
@@ -203,6 +281,8 @@ def sair() -> None:
         icone.stop()
     if hud is not None:
         hud.destroy()
+    if bolinha is not None:
+        bolinha.destroy()
     janela.destroy()
 
 
@@ -238,6 +318,7 @@ def iniciar_icone() -> None:
         menu=pystray.Menu(
             pystray.MenuItem("Abrir Stark", lambda: mostrar(), default=True),
             pystray.MenuItem("Modo overlay (Ctrl+Alt+H)", lambda: alternar_hud(), checked=lambda _item: hud is not None),
+            pystray.MenuItem("Bolinha no canto", lambda: alternar_bolinha(), checked=lambda _item: bolinha is not None),
             pystray.MenuItem("Silenciar microfone", lambda: alternar_mudo(), checked=lambda _item: estado.mudo),
             pystray.MenuItem("Som (fala) ligado", lambda: alternar_som(), checked=lambda _item: estado.som),
             pystray.MenuItem("Sair", lambda: sair()),
@@ -267,6 +348,9 @@ def abrir_janela(url: str, depurar: bool = False, escondida: bool = False) -> No
     janela.events.closing += ao_fechar
     servidor.ao_mostrar = mostrar
     servidor.ao_recortar_hud = recortar_hud
+    servidor.ao_bolinha = definir_bolinha
+    if os.environ.get("STARK_BOLINHA", "1") == "1":
+        definir_bolinha(True)  # nasce junto, antes do webview.start
     try:
         iniciar_icone()
     except Exception as erro:

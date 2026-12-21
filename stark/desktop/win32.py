@@ -53,6 +53,8 @@ if NO_WINDOWS:
     user32.SetLayeredWindowAttributes.argtypes = [wintypes.HWND, wintypes.COLORREF, wintypes.BYTE, wintypes.DWORD]
     gdi32.CreateRectRgn.restype = wintypes.HRGN
     gdi32.CreateRectRgn.argtypes = [ctypes.c_int] * 4
+    gdi32.CreateEllipticRgn.restype = wintypes.HRGN
+    gdi32.CreateEllipticRgn.argtypes = [ctypes.c_int] * 4
     gdi32.CombineRgn.argtypes = [wintypes.HRGN, wintypes.HRGN, wintypes.HRGN, ctypes.c_int]
     gdi32.DeleteObject.argtypes = [wintypes.HGDIOBJ]
     dwmapi = ctypes.windll.dwmapi
@@ -195,6 +197,32 @@ def recortar(hwnd: int, retangulos: list[tuple[int, int, int, int]]) -> int:
         if user32.SetWindowRgn(filha, _regiao(retangulos, e - esquerda, t - topo), True):
             recortadas += 1
     return recortadas
+
+
+def recortar_elipse(hwnd: int) -> int:
+    """Deixa a janela redonda (a bolinha): o que fica fora do círculo não existe, nem para o clique.
+    Vale também nas janelas de dentro, pelo mesmo motivo do recorte do HUD."""
+    esquerda, topo, direita, baixo = retangulo(hwnd)
+    user32.SetWindowRgn(hwnd, gdi32.CreateEllipticRgn(0, 0, direita - esquerda, baixo - topo), True)
+    recortadas = 0
+    for filha in filhas(hwnd):
+        e, t, _, _ = retangulo(filha)
+        regiao = gdi32.CreateEllipticRgn(esquerda - e, topo - t, esquerda - e + (direita - esquerda), topo - t + (baixo - topo))
+        if user32.SetWindowRgn(filha, regiao, True):
+            recortadas += 1
+    return recortadas
+
+
+def encostar_no_canto(hwnd: int, referencia: int = 0, margem: int = 24) -> tuple[int, int]:
+    """Põe a janela no canto inferior direito da área útil do monitor (acima da barra de tarefas), sempre no topo.
+    A margem vem em pixels de uma tela de 96 dpi e cresce com a escala do Windows."""
+    escala = user32.GetDpiForWindow(hwnd) / 96 if hasattr(user32, "GetDpiForWindow") else 1
+    esquerda, topo, direita, baixo = retangulo(hwnd)
+    _, _, area_direita, area_baixo = area_do_monitor(referencia or hwnd)
+    x = area_direita - (direita - esquerda) - int(margem * escala)
+    y = area_baixo - (baixo - topo) - int(margem * escala)
+    user32.SetWindowPos(hwnd, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW)
+    return x, y
 
 
 def cobrir_monitor(hwnd: int, referencia: int) -> tuple[int, int, int, int]:

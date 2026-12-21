@@ -16,6 +16,7 @@ Projeto pessoal, não comercial, inspirado na arquitetura do [Open Ultron](https
 - **Controle do PC:** travar a tela, brilho, desligar/reiniciar/suspender e fechar programas (sempre pergunta antes).
 - **Memória:** lembra o que você conta sobre você entre conversas ("lembra que eu torço para o Corinthians").
 - **Resumo da manhã:** na primeira abertura do dia, de manhã, dá bom dia com clima, agenda, lembretes e e-mails.
+- **Bolinha no canto da tela:** uma bolinha redonda, sempre no topo, mostra o que o Stark está fazendo (espera, ouvindo, pensando, falando, mudo). Clique abre a janela, arrastar muda de lugar. Liga e desliga nas configurações ou pela bandeja.
 - **Modo overlay (HUD):** Ctrl+Alt+H mostra os painéis do Stark por cima de qualquer programa; o resto da tela continua visível e clicável.
 - **App:** janela própria (pywebview), com conversa, clima, lembretes e telemetria. Dois visuais: **Núcleo** (anéis e partículas) ou **Holograma** 3D.
 - **Mudo** pelo botão do campo de texto, pelo topo, clicando no núcleo ou pelo ícone na bandeja.
@@ -91,7 +92,7 @@ Rode `Comparar vozes.cmd`: ele gera as mesmas cinco frases em cada voz (Edge, Pi
 | `stark/nucleo/` | `config` e `configuracoes` (chaves e opções), `estado` (estado ao vivo), `instancia` (só um Stark por vez), `uso` (energia da IA) |
 | `stark/fala/` | `ouvido` (microfone), `voz` (escolhe o motor, fala em streaming e interrompe), `motores/` (um arquivo por voz: `edge`, `piper`, `xtts`, `fish`), `assistente` ("Stark" → pedido → resposta) e `comparar_vozes` (`Comparar vozes.cmd`) |
 | `stark/ferramentas/` | `base` (registro das ferramentas, clima, web), `agenda`, `gmail`, `controle_pc`, `lembretes`, `memoria` e `resumo` |
-| `stark/desktop/` | `janela` (janela do app e bandeja), `win32` (mover e redimensionar a janela, modo overlay/HUD) e `inicializacao` (iniciar com o Windows) |
+| `stark/desktop/` | `janela` (janela do app, bolinha e bandeja), `win32` (mover e redimensionar a janela, recorte redondo da bolinha, modo overlay/HUD) e `inicializacao` (iniciar com o Windows) |
 | `stark/interface/` | A tela (HTML, CSS, JS); `cena.js` é o Núcleo e `holograma/` o 3D |
 | `stark/interface/vendor/` | three.js, fontes e o modelo 3D, guardados aqui para a tela funcionar sem internet |
 | `stark/recursos/` | Ícone do app |
@@ -117,6 +118,7 @@ uv run pytest -v
 | `tests/test_ferramentas.py` | Registro das ferramentas, chuva por hora, confirmações de segurança |
 | `tests/test_memoria_agenda_gmail.py` | Memória, agenda (ICS) e Gmail com um servidor falso (nada é enviado) |
 | `tests/test_hud_pagina.py` | A página do HUD num navegador de verdade (precisa do Playwright; sem ele, é pulado) |
+| `tests/test_bolinha.py` | A bolinha: janela redonda, canto da tela, opção nas configurações e a página num navegador (precisa do Playwright; sem ele, essa parte é pulada) |
 | `tests/test_windows.py` | Só no Windows: mover, esticar e recortar janelas, e o HUD inteiro abrindo de verdade |
 | `tests/test_ao_vivo.py` | Só com `STARK_TESTES_AO_VIVO=1`: conversa real na NVIDIA (gasta poucos pedidos) |
 
