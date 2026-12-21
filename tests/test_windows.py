@@ -42,7 +42,7 @@ def esperar(_raiz=None, segundos=0.2):
 
 
 def test_acha_a_janela_pelo_titulo(janela):
-    from stark import win32
+    from stark.desktop import win32
 
     _, hwnd = janela
     assert win32.achar_janela("Stark Teste HUD", tentativas=5) == hwnd
@@ -50,7 +50,7 @@ def test_acha_a_janela_pelo_titulo(janela):
 
 def test_cobre_o_monitor_inteiro_mesmo_saindo_de_fora_da_tela(janela):
     """Era o bug do HUD: ele nascia em -30000 e o SetWindowPos falhava calado."""
-    from stark import win32
+    from stark.desktop import win32
 
     raiz, hwnd = janela
     win32.posicionar(hwnd, -30000, -30000, -29600, -29700)
@@ -67,7 +67,7 @@ def test_fica_sempre_no_topo():
     import ctypes
     from ctypes import wintypes
 
-    from stark import win32
+    from stark.desktop import win32
 
     user32 = ctypes.windll.user32
     hwnd = criar_janela("Stark Teste Topo", 100, 100, 300, 200)
@@ -83,7 +83,7 @@ def test_desliga_o_fundo_mica_que_deixava_o_hud_cinza():
     import ctypes
     from ctypes import wintypes
 
-    from stark import win32
+    from stark.desktop import win32
 
     user32 = ctypes.windll.user32
     hwnd = criar_janela("Stark Teste Mica", 100, 100, 300, 200)
@@ -100,8 +100,54 @@ def test_desliga_o_fundo_mica_que_deixava_o_hud_cinza():
         user32.DestroyWindow(wintypes.HWND(hwnd))
 
 
+def atender_mensagens(segundos: float) -> None:
+    """Espera atendendo as mensagens do Windows, como uma janela de verdade faz. Sem isso, quem mexe na janela a partir
+    de outro fio (o arrastar roda em um fio à parte) fica esperando o dono da janela responder."""
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.windll.user32
+    msg = wintypes.MSG()
+    fim = time.perf_counter() + segundos
+    while time.perf_counter() < fim:
+        while user32.PeekMessageW(ctypes.byref(msg), None, 0, 0, 1):  # 1 = PM_REMOVE
+            user32.TranslateMessage(ctypes.byref(msg))
+            user32.DispatchMessageW(ctypes.byref(msg))
+        time.sleep(0.005)
+
+
+def test_arrastar_move_a_janela_de_verdade(janela):
+    """Aperta o botão do mouse, arrasta e solta: a janela tem que acompanhar, com o mesmo tamanho.
+    (Mexe no seu mouse por um segundo.)"""
+    import ctypes
+
+    from stark.desktop import win32
+
+    raiz, hwnd = janela
+    user32 = ctypes.windll.user32
+    esq, topo, dir_, baixo = win32.retangulo(hwnd)
+    x0, y0 = esq + 50, topo + 50
+    user32.SetCursorPos(x0, y0)
+    atender_mensagens(0.1)
+    user32.mouse_event(0x0002, 0, 0, 0, 0)  # botão esquerdo para baixo
+    atender_mensagens(0.05)
+    assert user32.GetAsyncKeyState(0x01) & 0x8000, "o Windows não registrou o clique simulado (algum programa em modo administrador na frente?)"
+    fio = win32.mover_com_mouse(hwnd)
+    try:
+        for passo in range(1, 11):
+            user32.SetCursorPos(x0 + 20 * passo, y0 + 10 * passo)
+            atender_mensagens(0.05)
+    finally:
+        user32.mouse_event(0x0004, 0, 0, 0, 0)  # solta
+    while fio.is_alive():
+        atender_mensagens(0.05)
+    novo = win32.retangulo(hwnd)
+    assert novo[0] - esq >= 150 and novo[1] - topo >= 70, f"era {(esq, topo)}, ficou {novo[:2]}: a janela não acompanhou o mouse"
+    assert (novo[2] - novo[0], novo[3] - novo[1]) == (dir_ - esq, baixo - topo), "mover mudou o tamanho"
+
+
 def test_maximizar_e_voltar(janela):
-    from stark import win32
+    from stark.desktop import win32
 
     raiz, hwnd = janela
     antes = win32.retangulo(hwnd)
@@ -117,7 +163,7 @@ def test_recorte_e_estilo_de_fundo(janela):
     import ctypes
     from ctypes import wintypes
 
-    from stark import win32
+    from stark.desktop import win32
 
     raiz, hwnd = janela
     win32.recortar(hwnd, [(0, 0, 50, 40), (100, 100, 20, 20)])
@@ -141,7 +187,9 @@ def test_hud_de_verdade_abre_cobrindo_a_tela_e_recortado(monkeypatch):
     import uvicorn
     import webview
 
-    from stark import janela, servidor, win32
+    from stark.desktop import janela
+    from stark import servidor
+    from stark.desktop import win32
 
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -221,3 +269,21 @@ def test_hud_de_verdade_abre_cobrindo_a_tela_e_recortado(monkeypatch):
     assert resultado["diferenca_no_meio"] < 8, (
         f"o meio da tela mudou com o HUD ligado (diferença {resultado['diferenca_no_meio']:.1f}): o fundo não está aparecendo"
     )
+
+
+def test_som_de_verdade_para_na_hora():
+    """Toca 3 s de silêncio na placa de som e para depois de 0,3 s: tem que obedecer em menos de 0,6 s."""
+    import threading
+
+    import numpy as np
+    import sounddevice as sd
+
+    from stark.fala import voz
+
+    if not any(d["max_output_channels"] > 0 for d in sd.query_devices()):
+        pytest.skip("sem saída de som")
+    parar = threading.Event()
+    threading.Timer(0.3, parar.set).start()
+    inicio = time.perf_counter()
+    assert voz.tocar(np.zeros(24000 * 3, dtype=np.float32), 24000, parar) is False
+    assert time.perf_counter() - inicio < 0.6

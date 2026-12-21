@@ -8,8 +8,8 @@ import sys
 import threading
 import time
 
-from .config import ARQUIVO_CHAVES, HOST, PASTA_STARK, PORTA, carregar_chaves
-from .instancia import garantir_instancia_unica
+from stark.nucleo.config import ARQUIVO_CHAVES, HOST, PASTA_STARK, PORTA, carregar_chaves
+from stark.nucleo.instancia import garantir_instancia_unica
 
 
 def preparar_saida() -> None:
@@ -51,8 +51,8 @@ def avisar_instancia_aberta() -> None:
 
 def resumo_da_manha(cerebro) -> None:
     """De manhã, na primeira abertura do dia, o Stark dá bom dia com o resumo (clima, agenda, lembretes, e-mails)."""
-    from .estado import estado
-    from .resumo import deve_fazer_resumo_da_manha, marcar_resumo_feito
+    from stark.nucleo.estado import estado
+    from stark.ferramentas.resumo import deve_fazer_resumo_da_manha, marcar_resumo_feito
 
     if not deve_fazer_resumo_da_manha():
         return
@@ -66,7 +66,7 @@ def resumo_da_manha(cerebro) -> None:
         print(f"[resumo] não deu: {erro}")
         return
     marcar_resumo_feito()
-    from .assistente import falar_resposta
+    from stark.fala.assistente import falar_resposta
 
     falar_resposta(texto)
 
@@ -89,16 +89,19 @@ def main() -> None:
 
     import uvicorn
 
-    from .lembretes import obter_agenda
-    from .servidor import app, cerebro
+    from stark.ferramentas.lembretes import obter_agenda
+    from stark.servidor import app, cerebro
 
     obter_agenda().iniciar()  # vigia os lembretes em segundo plano
     threading.Thread(target=cerebro.escolher_modelo, name="stark-modelos", daemon=True).start()
 
     if os.environ.get("STARK_VOZ_ATIVA", "1") != "0":
-        from .assistente import iniciar_voz
+        from stark.fala.assistente import iniciar_voz
 
         iniciar_voz(cerebro)  # chat e voz dividem o mesmo cérebro e a mesma memória
+        from stark.fala.voz import preparar_voz_local
+
+        threading.Thread(target=preparar_voz_local, name="stark-voz-local", daemon=True).start()
 
     servidor = uvicorn.Server(uvicorn.Config(app, host=HOST, port=PORTA, log_level="warning"))
     url = f"http://{HOST}:{PORTA}/"
@@ -117,9 +120,9 @@ def main() -> None:
 
     print(f"Stark no ar. Interface em {url}")
     try:
-        from .janela import abrir_janela
+        from stark.desktop.janela import abrir_janela
 
-        abrir_janela(url, depurar=os.environ.get("STARK_DEBUG") == "1")
+        abrir_janela(url, depurar=os.environ.get("STARK_DEBUG") == "1", escondida="--bandeja" in sys.argv[1:])
     except ImportError as erro:  # sem terminal (pythonw), o erro precisa aparecer numa janela
         avisar_erro(f"Falta instalar uma parte do Stark ({erro.name}).\n\nNa pasta do projeto, rode: uv sync")
         raise

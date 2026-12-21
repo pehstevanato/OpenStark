@@ -11,14 +11,15 @@ from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import __version__
-from .cerebro import Cerebro
-from .config import modelo_atual
-from .configuracoes import ler_configuracoes, salvar_configuracoes
-from .estado import estado
-from .ferramentas import CONDICOES, REGISTRO, buscar_clima
-from .lembretes import obter_agenda
-from .uso import resumo as resumo_de_uso
+from stark import __version__
+from stark.fala import voz
+from stark.cerebro import Cerebro
+from stark.nucleo.config import modelo_atual
+from stark.nucleo.configuracoes import ler_configuracoes, salvar_configuracoes
+from stark.nucleo.estado import estado
+from stark.ferramentas.base import CONDICOES, REGISTRO, buscar_clima
+from stark.ferramentas.lembretes import obter_agenda
+from stark.nucleo.uso import resumo as resumo_de_uso
 
 app = FastAPI(title="Stark", version=__version__, description="API do assistente pessoal Stark.")
 cerebro = Cerebro()
@@ -54,7 +55,7 @@ def conversar(pergunta: Pergunta) -> Resposta:
         texto = cerebro.responder(pergunta.mensagem)
     except RuntimeError as erro:
         raise HTTPException(status_code=502, detail=str(erro)) from erro
-    from .assistente import falar_resposta
+    from stark.fala.assistente import falar_resposta
 
     falar_resposta(texto)
     return Resposta(resposta=texto)
@@ -78,6 +79,8 @@ def ver_estado() -> dict:
         "modo": estado.modo,
         "microfone": estado.microfone,
         "mudo": estado.mudo,
+        "som": estado.som,
+        "motor_voz": voz.motor_atual(),
         "ignorado": estado.ignorado if time.time() - estado.ignorado_em < 6 else "",
         "versao_conversa": estado.versao_conversa,
         "latencia": estado.latencia,
@@ -96,7 +99,7 @@ def telemetria() -> dict:
         "memoria_usada": memoria.used / 2**30,
         "memoria_total": memoria.total / 2**30,
         "online_ha": int(time.time() - estado.inicio),
-        "voz": os.environ.get("STARK_VOZ", "pt-BR-AntonioNeural"),
+        "voz": voz.nome_da_voz(),
         "bateria_pc": _bateria(),
         "rede": _rede(),
         "uso": resumo_de_uso(),
@@ -132,7 +135,7 @@ def _rede() -> dict:
 @app.get("/agenda")
 def agenda_de_hoje() -> dict:
     """Próximos compromissos (hoje e amanhã) para o painel e o HUD."""
-    from . import agenda
+    from stark.ferramentas import agenda
 
     if not os.environ.get("GOOGLE_CALENDAR_ICS"):
         return {"configurada": False, "eventos": []}
@@ -207,15 +210,36 @@ def cancelar_lembrete(id_lembrete: int) -> dict:
 @app.post("/microfone")
 def microfone(pedido: Microfone) -> dict:
     """Silencia ou reativa o microfone (botão de mudo)."""
-    from .assistente import definir_mudo
+    from stark.fala.assistente import definir_mudo
 
     definir_mudo(pedido.mudo)
     return {"mudo": estado.mudo}
 
 
+class Som(BaseModel):
+    ligado: bool
+
+
+@app.post("/som")
+def som(pedido: Som) -> dict:
+    """Liga ou desliga a fala (o texto continua aparecendo)."""
+    from stark.fala.assistente import definir_som
+
+    definir_som(pedido.ligado)
+    return {"som": estado.som}
+
+
+@app.post("/parar")
+def parar_fala() -> dict:
+    """Interrompe a fala do Stark na hora (botão de parar ou Esc)."""
+    from stark.fala.assistente import interromper_fala
+
+    return {"estava_falando": interromper_fala()}
+
+
 @app.post("/ouvir")
 def ouvir() -> dict:
-    from .assistente import escutar_pelo_botao
+    from stark.fala.assistente import escutar_pelo_botao
 
     if not escutar_pelo_botao():
         raise HTTPException(status_code=409, detail="A voz está desligada ou o microfone está mudo.")
@@ -233,12 +257,33 @@ def salvar(novas: dict) -> dict:
         reiniciar = salvar_configuracoes(novas)
     except ValueError as erro:
         raise HTTPException(status_code=400, detail=str(erro)) from erro
-    from . import assistente
+    from stark.fala import assistente
 
     if assistente.assistente_atual and assistente.assistente_atual.ouvido:
         assistente.assistente_atual.ouvido.limiar_minimo = float(os.environ.get("STARK_SENSIBILIDADE", "0.01"))
     _cache_clima["dados"] = None
     return {"status": "salvo", "reiniciar": reiniciar}
+
+
+@app.get("/inicializacao")
+def inicializacao() -> dict:
+    from stark.desktop import inicializacao as inicio
+
+    return {"disponivel": inicio.disponivel(), "ativo": inicio.ativo()}
+
+
+@app.post("/inicializacao")
+def definir_inicializacao(corpo: dict) -> dict:
+    from stark.desktop import inicializacao as inicio
+
+    ligar = corpo.get("ativo")
+    if not isinstance(ligar, bool):
+        raise HTTPException(status_code=400, detail="ativo precisa ser true ou false")
+    try:
+        inicio.definir(ligar)
+    except (RuntimeError, OSError) as erro:
+        raise HTTPException(status_code=400, detail=str(erro)) from erro
+    return {"disponivel": inicio.disponivel(), "ativo": inicio.ativo()}
 
 
 class Recorte(BaseModel):

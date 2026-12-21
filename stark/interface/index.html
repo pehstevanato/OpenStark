@@ -3,8 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Stark</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="vendor/fontes/fontes.css">
 <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
@@ -14,8 +13,8 @@
   <div class="veu" aria-hidden="true"></div>
   <div class="varre" aria-hidden="true"></div>
 
-  <header class="topo pywebview-drag-region">
-    <div class="marca"><span class="nome">STARK</span><span class="sub mono">SISTEMA PESSOAL · v0.2</span></div>
+  <header class="topo">
+    <div class="marca"><span class="nome">STARK</span><span class="sub mono">SISTEMA PESSOAL · v0.3</span></div>
     <div class="selos mono">
       <span class="selo verde" id="selo-nucleo"><i></i>NÚCLEO ONLINE</span>
       <span class="selo" id="selo-latencia">LINK NVIDIA · --</span>
@@ -87,7 +86,9 @@
       <form class="hud entrada" id="form">
         <span class="prompt mono" aria-hidden="true">&gt;</span>
         <label for="msg" class="oculto">Comando para o Stark</label>
-        <input id="msg" autocomplete="off" placeholder="Digite um comando ou diga “Stark”…">
+        <input id="msg" autocomplete="off" placeholder="Digite um comando ou diga “Hey Stark”…">
+        <button type="button" class="btn-parar" id="btn-parar" aria-label="Parar a fala" title="Parar a fala (Esc)"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1"/></svg></button>
+        <button type="button" class="btn-som" id="btn-som" aria-pressed="true" aria-label="Som: ligar ou desligar a fala" title="Ligar / desligar a fala (o texto continua)"><svg class="ic-ligado" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg><svg class="ic-desligado" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/></svg></button>
         <button type="button" class="btn-mic" id="btn-mudo-entrada" aria-pressed="false" aria-label="Microfone: ativar ou silenciar" title="Silenciar / ativar microfone"><svg class="ic-ativo" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><svg class="ic-mudo" viewBox="0 0 24 24"><path d="M3 3l18 18M9 9v2a3 3 0 0 0 5.1 2.1M15 9.3V6a3 3 0 0 0-5.7-1.3M5 11a7 7 0 0 0 11.5 5.4M19 11a7 7 0 0 1-.6 2.8M12 18v3"/></svg></button>
         <button type="submit" class="btn-enviar" aria-label="Enviar"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
       </form>
@@ -124,9 +125,19 @@
     <form method="dialog" id="form-config">
       <h2 class="mono"><span>CONFIGURAÇÕES</span></h2>
       <label>Cidade do clima<input name="STARK_CIDADE" maxlength="60"></label>
-      <label>Voz <small>(ex.: pt-BR-AntonioNeural)</small><input name="STARK_VOZ"></label>
+      <label>Motor de voz<select name="STARK_MOTOR_VOZ"><option value="edge">Edge (mais natural, precisa de internet)</option><option value="piper">Piper (local, sem internet)</option><option value="xtts">XTTS (local, pesado, uso não comercial)</option><option value="fish">Fish Audio (online, modelo gratuito)</option></select></label>
+      <label>Voz do Edge <small>(ex.: pt-BR-AntonioNeural)</small><input name="STARK_VOZ"></label>
+      <label>Voz local (Piper)<select name="STARK_VOZ_PIPER"><option value="pt_BR-faber-medium">Faber</option><option value="pt_BR-cadu-medium">Cadu</option><option value="pt_BR-jeff-medium">Jeff</option><option value="pt_BR-edresson-low">Edresson</option></select></label>
+      <label>Voz do XTTS <small>(nome de uma voz do modelo, ou ref:arquivo.wav em ~/.stark/referencias)</small><input name="STARK_VOZ_XTTS" maxlength="60"></label>
+      <label>Voz do Fish Audio <small>(reference_id; vazio = voz padrão. A chave FISH_API_KEY fica no chaves.env)</small><input name="STARK_VOZ_FISH" maxlength="64"></label>
+      <label>Nome da voz <small>(só para aparecer no painel, ex.: Tony)</small><input name="STARK_NOME_VOZ" maxlength="30"></label>
+      <label>Estilo de fala do Fish <small>(ex.: confiante, debochado, rápido)</small><input name="STARK_FISH_ESTILO" maxlength="80"></label>
+      <label>Variação do Fish <small>(0 a 1; menor = mais estável, maior = mais expressivo; vazio = padrão)</small><input name="STARK_FISH_TEMPERATURA" inputmode="decimal"></label>
+      <label class="linha"><input type="checkbox" name="STARK_XTTS_LICENCA"> Li e aceito a licença do XTTS <small>(Coqui CPML, só uso não comercial)</small></label>
+      <label class="linha"><input type="checkbox" name="STARK_INTERROMPER"> Interromper a fala dizendo “Stark” <small>(melhor com fone)</small></label>
       <label>Sensibilidade do microfone <small>(maior = precisa falar mais alto)</small><input name="STARK_SENSIBILIDADE" inputmode="decimal"></label>
       <label>Visual<select name="STARK_VISUAL"><option value="nucleo">Núcleo</option><option value="holograma">Holograma</option></select></label>
+      <label class="linha" id="linha-inicio"><input type="checkbox" name="INICIAR_COM_WINDOWS"> Iniciar com o Windows <small>(abre só na bandeja, perto do relógio)</small></label>
       <label class="linha"><input type="checkbox" name="STARK_VOZ_ATIVA"> Voz ligada <small>(vale ao reiniciar)</small></label>
       <p class="aviso mono" id="config-aviso"></p>
       <div class="acoes">

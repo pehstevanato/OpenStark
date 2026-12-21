@@ -90,6 +90,24 @@ function mostrarDica(texto) {
   dica.classList.add('ativa');
 }
 
+let som = true;
+
+function mostrarSom() {
+  $('btn-som').setAttribute('aria-pressed', String(som));
+}
+
+async function alternarSom() {
+  try {
+    const r = await api('/som', { method: 'POST', body: JSON.stringify({ ligado: !som }) });
+    som = r.som;
+    mostrarSom();
+  } catch { /* tenta de novo no próximo clique */ }
+}
+
+function pararFala() {
+  api('/parar', { method: 'POST' }).catch(() => {});
+}
+
 async function alternarMudo() {
   try {
     const r = await api('/microfone', { method: 'POST', body: JSON.stringify({ mudo: !mudo }) });
@@ -106,6 +124,9 @@ async function atualizarEstado() {
     mudo = e.mudo;
     definirModo(enviando && e.modo === 'parado' ? 'pensando' : e.modo);
     mostrarMudo(e.microfone);
+    som = e.som;
+    mostrarSom();
+    $('btn-parar').classList.toggle('visivel', e.modo === 'falando');
     $('ler-mic').textContent = !e.microfone ? 'DESLIGADO' : mudo ? 'MUDO' : 'ATIVO';
     $('ler-mic').style.color = !e.microfone ? '#8E8A84' : mudo ? '#F08A80' : '#7FE0A8';
     $('ler-ferramentas').textContent = `${e.ferramentas} / ${e.ferramentas}`;
@@ -249,9 +270,24 @@ async function abrirConfig() {
   const form = $('form-config');
   form.STARK_CIDADE.value = c.STARK_CIDADE;
   form.STARK_VOZ.value = c.STARK_VOZ;
+  form.STARK_MOTOR_VOZ.value = c.STARK_MOTOR_VOZ;
+  form.STARK_VOZ_PIPER.value = c.STARK_VOZ_PIPER;
+  form.STARK_VOZ_XTTS.value = c.STARK_VOZ_XTTS;
+  form.STARK_VOZ_FISH.value = c.STARK_VOZ_FISH;
+  form.STARK_FISH_ESTILO.value = c.STARK_FISH_ESTILO;
+  form.STARK_NOME_VOZ.value = c.STARK_NOME_VOZ;
+  form.STARK_FISH_TEMPERATURA.value = c.STARK_FISH_TEMPERATURA;
+  form.STARK_XTTS_LICENCA.checked = c.STARK_XTTS_LICENCA === '1';
+  form.STARK_INTERROMPER.checked = c.STARK_INTERROMPER === '1';
   form.STARK_SENSIBILIDADE.value = c.STARK_SENSIBILIDADE;
   form.STARK_VOZ_ATIVA.checked = c.STARK_VOZ_ATIVA === '1';
   form.STARK_VISUAL.value = c.STARK_VISUAL;
+  try {
+    const inicio = await api('/inicializacao');
+    form.INICIAR_COM_WINDOWS.checked = inicio.ativo;
+    form.INICIAR_COM_WINDOWS.disabled = !inicio.disponivel;
+    form.INICIAR_COM_WINDOWS.dataset.antes = String(inicio.ativo);
+  } catch { form.INICIAR_COM_WINDOWS.disabled = true; }
   $('config-aviso').textContent = '';
   $('config').showModal();
 }
@@ -264,11 +300,23 @@ async function salvarConfig() {
       body: JSON.stringify({
         STARK_CIDADE: form.STARK_CIDADE.value,
         STARK_VOZ: form.STARK_VOZ.value,
+        STARK_MOTOR_VOZ: form.STARK_MOTOR_VOZ.value,
+        STARK_VOZ_PIPER: form.STARK_VOZ_PIPER.value,
+        STARK_VOZ_XTTS: form.STARK_VOZ_XTTS.value,
+        STARK_VOZ_FISH: form.STARK_VOZ_FISH.value,
+        STARK_FISH_ESTILO: form.STARK_FISH_ESTILO.value,
+        STARK_NOME_VOZ: form.STARK_NOME_VOZ.value,
+        STARK_FISH_TEMPERATURA: form.STARK_FISH_TEMPERATURA.value.replace(',', '.'),
+        STARK_XTTS_LICENCA: form.STARK_XTTS_LICENCA.checked ? '1' : '0',
+        STARK_INTERROMPER: form.STARK_INTERROMPER.checked ? '1' : '0',
         STARK_SENSIBILIDADE: form.STARK_SENSIBILIDADE.value.replace(',', '.'),
         STARK_VOZ_ATIVA: form.STARK_VOZ_ATIVA.checked ? '1' : '0',
         STARK_VISUAL: form.STARK_VISUAL.value,
       }),
     });
+    if (String(form.INICIAR_COM_WINDOWS.checked) !== form.INICIAR_COM_WINDOWS.dataset.antes) {
+      await api('/inicializacao', { method: 'POST', body: JSON.stringify({ ativo: form.INICIAR_COM_WINDOWS.checked }) });
+    }
     $('config-aviso').textContent = r.reiniciar.length ? 'Salvo. Reinicie o Stark para ligar/desligar a voz.' : 'Salvo.';
     aplicarVisual(form.STARK_VISUAL.value);
     atualizarClima(); atualizarTelemetria();
@@ -300,6 +348,9 @@ function prepararMoldura() {
       if (e.button === 0) { e.preventDefault(); chamarJanela('redimensionar', borda.dataset.d); }
     });
   });
+  document.querySelector('.topo').addEventListener('mousedown', (e) => {
+    if (e.button === 0 && !e.target.closest('button')) chamarJanela('mover');  // arrastar a janela pela barra
+  });
   document.querySelector('.topo').addEventListener('dblclick', (e) => {
     if (!e.target.closest('button')) chamarJanela('maximizar');
   });
@@ -307,7 +358,11 @@ function prepararMoldura() {
   $('btn-hud').addEventListener('click', () => chamarJanela('alternar_hud'));
   document.addEventListener('keydown', (e) => {
     if (e.key === 'F11') { e.preventDefault(); chamarJanela('tela_cheia'); }
-    if (e.key === 'Escape' && document.body.dataset.janela === 'tela_cheia') chamarJanela('sair_da_tela_cheia');
+    if (e.key === 'Escape') {
+      // Esc primeiro cala o Stark; se ele não estiver falando, sai da tela cheia
+      if (app.classList.contains('modo-falando')) pararFala();
+      else if (document.body.dataset.janela === 'tela_cheia') chamarJanela('sair_da_tela_cheia');
+    }
   });
   window.addEventListener('pywebviewready', () => chamarJanela('estado_da_janela'));
 }
@@ -329,6 +384,8 @@ function iniciar() {
   $('btn-visual').addEventListener('click', alternarVisual);
   $('btn-config').addEventListener('click', abrirConfig);
   $('btn-mudo').addEventListener('click', alternarMudo);
+  $('btn-som').addEventListener('click', alternarSom);
+  $('btn-parar').addEventListener('click', pararFala);
   $('config-salvar').addEventListener('click', salvarConfig);
   $('config-esquecer').addEventListener('click', async () => { await api('/esquecer', { method: 'POST' }); $('config').close(); });
   $('btn-minimizar').addEventListener('click', () => chamarJanela('minimizar'));
