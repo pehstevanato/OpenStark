@@ -40,3 +40,55 @@ def test_conversa_de_verdade_responde_rapido():
     print(f"modelo {c.modelo}: {tempo:.1f} s -> {texto!r}")
     assert texto and "branco" not in texto and "Não consegui" not in texto, texto
     assert tempo < 20, f"demorou {tempo:.1f} s"
+
+
+def test_voz_edge_gera_audio_rapido():
+    import time
+
+    from stark.fala import voz
+
+    inicio = time.perf_counter()
+    audio, taxa = voz.sintetizar_edge("Sistemas online, chefe. Tudo pronto por aqui.")
+    tempo = time.perf_counter() - inicio
+    print(f"Edge ({voz.voz_atual()}): {len(audio) / taxa:.1f} s de fala gerados em {tempo:.1f} s")
+    assert len(audio) / taxa > 1 and tempo < 5
+
+
+def test_voz_local_piper_baixa_e_fala(monkeypatch):
+    """Baixa a voz local para ~/.stark/vozes (só na primeira vez, ~60 MB) e gera uma frase sem internet."""
+    import time
+
+    from conftest import PASTA_REAL
+    from stark.fala import voz
+    from stark.fala.motores import piper
+
+    monkeypatch.setattr(piper, "PASTA_VOZES", PASTA_REAL / ".stark" / "vozes")
+    voz.carregar_piper()
+    inicio = time.perf_counter()
+    audio, taxa = voz.sintetizar_piper("Rodando local, sem internet. Nada mal, hein?")
+    tempo = time.perf_counter() - inicio
+    print(f"Piper ({voz.voz_piper_atual()}): {len(audio) / taxa:.1f} s de fala gerados em {tempo:.2f} s")
+    assert len(audio) / taxa > 1 and tempo < 3
+
+
+def test_primeira_frase_comeca_logo_com_a_voz_de_verdade():
+    from stark.fala import voz
+
+    tocadas = []
+    locutor = voz.Locutor(tocar=lambda audio, taxa, parar: tocadas.append(len(audio) / taxa) or True)
+    texto = "Diagnóstico completo. Todos os sistemas estão estáveis. Pode mandar o próximo pedido, chefe."
+    assert locutor.falar(texto)
+    print(f"primeiro som em {locutor.primeiro_som:.2f} s; frases: {[round(t, 1) for t in tocadas]}")
+    assert locutor.primeiro_som < 3 and len(tocadas) >= 2
+
+
+@pytest.mark.parametrize("nome", ["pt-BR-MacerioMultilingualNeural", "pt-BR-ThalitaMultilingualNeural"])
+def test_vozes_extras_do_edge_disponiveis(nome):
+    """Informativo: diz se essas vozes mais expressivas estão liberadas no Edge gratuito."""
+    from stark.fala.motores import edge
+
+    try:
+        audio = edge.sintetizar("Teste de voz.", nome)
+    except Exception as erro:
+        pytest.skip(f"{nome} não está disponível no Edge gratuito: {erro}")
+    assert len(audio) > 0
