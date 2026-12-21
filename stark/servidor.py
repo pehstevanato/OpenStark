@@ -80,6 +80,7 @@ def ver_estado() -> dict:
         "modo": estado.modo,
         "microfone": estado.microfone,
         "mudo": estado.mudo,
+        "captando": estado.captando,
         "som": estado.som,
         "motor_voz": voz.motor_atual(),
         "ignorado": estado.ignorado if time.time() - estado.ignorado_em < 6 else "",
@@ -87,7 +88,7 @@ def ver_estado() -> dict:
         "latencia": estado.latencia,
         "modelo": cerebro.modelo or modelo_atual(),
         "ferramentas": len(REGISTRO),
-        "cor_bolinha": os.environ.get("STARK_COR_BOLINHA", "dourado"),
+        "cor_bolinha": os.environ.get("STARK_COR_BOLINHA", "misto"),
     }
 
 

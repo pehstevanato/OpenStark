@@ -64,7 +64,7 @@ class Ouvido:
             self.fila.get_nowait()
 
     def proxima_fala(
-        self, espera: float | None = None, cancelar: threading.Event | None = None, fator: float = 1.0
+        self, espera: float | None = None, cancelar: threading.Event | None = None, fator: float = 1.0, ao_comecar=None
     ) -> np.ndarray | None:
         """Espera alguém falar e devolve o áudio dessa fala.
 
@@ -72,6 +72,7 @@ class Ouvido:
         Com `espera`, desiste e devolve None se ninguém começar a falar a tempo.
         Com `cancelar`, desiste (None) quando o evento for ligado.
         `fator` > 1 exige falar mais alto (usado enquanto o próprio Stark fala, por causa do eco).
+        `ao_comecar` é chamado (sem argumentos) no instante em que detecta que alguém começou a falar.
         """
         antes = deque(maxlen=10)  # guarda ~0,3 s antes da fala, para não cortar o começo
         ruido = 0.005
@@ -103,6 +104,8 @@ class Ouvido:
                 if ativos >= QUADROS_PARA_COMECAR:
                     falando = True
                     quadros = list(antes)
+                    if ao_comecar:
+                        ao_comecar()
                     continue
                 esperados += 1
                 if limite_espera is not None and esperados >= limite_espera:

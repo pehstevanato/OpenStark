@@ -23,7 +23,7 @@ CAMPOS = {
     "STARK_FISH_TEMPERATURA": ("", re.compile(r"^$|^(0(\.\d{1,2})?|1(\.0{1,2})?)$"), True),
     "STARK_XTTS_LICENCA": ("0", re.compile(r"^[01]$"), True),
     "STARK_BOLINHA": ("1", re.compile(r"^[01]$"), True),
-    "STARK_COR_BOLINHA": ("dourado", re.compile(r"^(dourado|vermelho)$"), True),
+    "STARK_COR_BOLINHA": ("misto", re.compile(r"^(misto|dourado|vermelho)$"), True),
     "STARK_SOM": ("1", re.compile(r"^[01]$"), True),
     "STARK_INTERROMPER": ("1", re.compile(r"^[01]$"), True),
 }

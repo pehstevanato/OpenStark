@@ -2,7 +2,7 @@
 
 ## Próxima versão
 
-- **Bolinha no canto da tela:** uma bolinha redonda, sempre no topo, no canto inferior direito, que muda de animação conforme o Stark espera, ouve (azul), pensa, fala ou está no mudo (cinza). **Um clique** silencia ou volta o microfone, **dois cliques** abrem o Stark, **arrastar** muda de lugar e o **botão direito** abre um menu (abrir, silenciar, voltar para o canto, esconder). A cor padrão é dourada ou vermelha, à escolha em Configurações. Não aparece na barra de tarefas, nasce junto com o Stark (também no início com o Windows) e liga/desliga em Configurações ou no menu da bandeja; esconder pelo menu guarda a escolha.
+- **Bolinha no canto da tela:** uma bolinha redonda, sempre no topo, no canto inferior direito, que muda conforme o Stark: espera (cor escolhida, respirando), ouve você falar (azul), pensa (arco girando), fala (pulsando), voz desligada (apagada) ou microfone no mudo (cinza). **Um clique** silencia ou volta o microfone, **dois cliques** abrem o Stark, **arrastar** muda de lugar e o **botão direito** abre um menu (abrir, silenciar, voltar para o canto, esconder). A cor é à escolha em Configurações: **misto** (padrão: dourado na espera, vermelho quando pensa e fala), só dourado ou só vermelho. Não aparece na barra de tarefas, nasce junto com o Stark (também no início com o Windows) e liga/desliga em Configurações ou no menu da bandeja; esconder pelo menu guarda a escolha.
 
 ## v0.3.0 — 2026-12-21
 

@@ -13,6 +13,7 @@ class Estado:
         self.modo = "parado"  # parado = voz desligada e nada acontecendo
         self.microfone = False  # voz ligada e microfone funcionando
         self.mudo = False  # silenciado pelo botão: o microfone não escuta nada
+        self.captando = False  # alguém está falando e o ouvido está captando (até acabar de transcrever)
         self.som = os.environ.get("STARK_SOM", "1") != "0"  # desligado: responde só por texto
         self.inicio = time.time()
         self.latencia: float | None = None

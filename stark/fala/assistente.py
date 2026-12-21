@@ -158,6 +158,10 @@ class Assistente:
                 return
         self.atender(pedido)
 
+    @staticmethod
+    def _comecou_a_ouvir() -> None:
+        estado.captando = True  # a bolinha mostra que ele está te ouvindo
+
     def rodar(self) -> None:
         print("[voz] carregando o ouvido...")
         self.ouvido = Ouvido()
@@ -174,8 +178,11 @@ class Assistente:
                 pedido, self.pendente = self.pendente, None
                 self.pedir_e_atender(pedido)
                 continue
-            audio = self.ouvido.proxima_fala()
-            texto = self.ouvido.transcrever(audio)
+            audio = self.ouvido.proxima_fala(ao_comecar=self._comecou_a_ouvir)
+            try:
+                texto = self.ouvido.transcrever(audio)
+            finally:
+                estado.captando = False  # a bolinha volta para a espera (ou vai para "pensando")
             if texto:
                 print(f"[ouvido] {texto}")  # tudo o que ele entendeu, para ajustar a palavra "Stark" se precisar
             if self.ouvir_agora.is_set():  # pediu pelo botão: não precisa dizer "Stark"

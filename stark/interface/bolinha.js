@@ -1,6 +1,14 @@
 // A bolinha do canto da tela: mostra o estado do Stark.
 // Um clique silencia (ou volta) o microfone, dois cliques abrem o Stark, arrastar muda de lugar, botão direito abre o menu.
 const MODOS = ['parado', 'ouvindo', 'pensando', 'falando'];
+
+// Com a voz ligada o Stark fica o tempo todo "ouvindo" (microfone aberto esperando o "Stark"): isso é a espera.
+// A bolinha só fica azul enquanto alguém está falando de verdade. "parado" é a voz desligada.
+function aparencia(e) {
+  if (!MODOS.includes(e.modo)) return 'parado';
+  if (e.modo === 'ouvindo') return e.captando ? 'ouvindo' : 'espera';
+  return e.modo;
+}
 const LIMITE_ARRASTO = 4; // pixels de mouse movido até contar como arrasto (e não como clique)
 const ESPERA_DUPLO = 280; // ms: um segundo clique dentro desse tempo é o duplo clique
 
@@ -9,8 +17,8 @@ async function atualizar() {
     const r = await fetch('/estado');
     if (!r.ok) throw new Error(r.status);
     const e = await r.json();
-    document.body.dataset.modo = MODOS.includes(e.modo) ? e.modo : 'parado';
-    document.body.dataset.cor = e.cor_bolinha === 'vermelho' ? 'vermelho' : 'dourado';
+    document.body.dataset.modo = aparencia(e);
+    document.body.dataset.cor = ['dourado', 'vermelho'].includes(e.cor_bolinha) ? e.cor_bolinha : 'misto';
     document.body.classList.toggle('mudo', Boolean(e.mudo));
     document.body.classList.remove('sem-sinal');
   } catch {

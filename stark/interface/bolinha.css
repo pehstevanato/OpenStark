@@ -3,6 +3,8 @@
 :root{--base:#F2C661;--ciano:#CDE7F2;--fundo:#07080A;--lado:min(100vw,100vh)}
 body{--cor:var(--base)}  /* no body, para valer a cor escolhida abaixo */
 body[data-cor=vermelho]{--base:#FF4A4F}
+/* misto: dourado na espera, vermelho quando ele pensa ou fala */
+body[data-cor=misto][data-modo=pensando],body[data-cor=misto][data-modo=falando]{--base:#FF4A4F}
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--fundo);user-select:none;cursor:pointer}
 .bola{position:fixed;left:50%;top:50%;width:var(--lado);height:var(--lado);transform:translate(-50%,-50%);border-radius:50%;overflow:hidden;
@@ -15,9 +17,11 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--fundo
 .onda{inset:23%;border:calc(var(--lado)*.024) solid var(--cor);opacity:0}
 .risco{left:20%;top:48.5%;width:60%;height:3%;border-radius:2px;background:#8A8F97;transform:rotate(-45deg);opacity:0}
 
-/* em espera: respira devagar, na cor escolhida */
-body[data-modo=parado] .nucleo{animation:respira 4s ease-in-out infinite}
-/* ouvindo: azul-gelo, ondas saindo do núcleo (a única cor que não muda, para dar para ver de relance) */
+/* em espera (microfone aberto esperando o "Stark"): respira devagar, na cor escolhida */
+body[data-modo=espera] .nucleo{animation:respira 4s ease-in-out infinite}
+/* voz desligada: fica apagada e parada */
+body[data-modo=parado] .bola{opacity:.5}
+/* ouvindo você falar: azul-gelo, ondas saindo do núcleo (a única cor que não muda, para dar para ver de relance) */
 body[data-modo=ouvindo]{--cor:#7FD7FF}
 body[data-modo=ouvindo] .onda{animation:onda 1.6s ease-out infinite}
 body[data-modo=ouvindo] .onda.atraso{animation-delay:.8s}

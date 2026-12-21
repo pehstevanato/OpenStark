@@ -167,14 +167,79 @@ def test_opcao_da_bolinha_vale_na_hora_e_so_aceita_0_ou_1():
     assert regra.match("0") and regra.match("1") and not regra.match("2") and not regra.match("sim")
 
 
+def test_estado_diz_quando_esta_captando_a_sua_fala(monkeypatch):
+    from stark.nucleo.estado import estado
+
+    cliente = TestClient(servidor.app)
+    monkeypatch.setattr(estado, "captando", False)
+    assert cliente.get("/estado").json()["captando"] is False
+    monkeypatch.setattr(estado, "captando", True)
+    assert cliente.get("/estado").json()["captando"] is True
+
+
+def test_ouvido_avisa_no_instante_em_que_alguem_comeca_a_falar():
+    import queue
+
+    import numpy as np
+
+    from stark.fala.ouvido import QUADRO, Ouvido
+
+    ouvido = object.__new__(Ouvido)  # sem carregar o Whisper
+    ouvido.fila, ouvido.limiar_minimo = queue.Queue(), 0.01
+    for _ in range(20):
+        ouvido.fila.put(np.zeros(QUADRO, dtype="float32"))  # silêncio
+    for _ in range(40):
+        ouvido.fila.put(np.full(QUADRO, 0.3, dtype="float32"))  # fala
+    for _ in range(40):
+        ouvido.fila.put(np.zeros(QUADRO, dtype="float32"))  # silêncio de novo: acabou
+    avisos = []
+    audio = ouvido.proxima_fala(ao_comecar=lambda: avisos.append(ouvido.fila.qsize()))
+    assert audio is not None and len(avisos) == 1, "avisa uma vez só, quando a fala começa"
+    assert avisos[0] > 40, "avisou no começo da fala, e não só no fim"
+
+
+def test_o_assistente_liga_captando_ao_ouvir_e_desliga_depois_de_transcrever(monkeypatch):
+    from stark.fala import assistente
+    from stark.nucleo.estado import estado
+
+    visto = {}
+
+    class OuvidoFalso:
+        chamadas = 0
+
+        def iniciar(self):
+            pass
+
+        def proxima_fala(self, ao_comecar=None, **_):
+            OuvidoFalso.chamadas += 1
+            if OuvidoFalso.chamadas > 1:
+                raise KeyboardInterrupt  # encerra o ciclo do teste
+            ao_comecar()
+            visto["ao_ouvir"] = estado.captando
+            return b"audio"
+
+        def transcrever(self, _audio):
+            visto["ao_transcrever"] = estado.captando  # ainda captando enquanto transcreve
+            return ""  # nada entendido
+
+    monkeypatch.setattr(assistente, "Ouvido", OuvidoFalso)
+    monkeypatch.setattr(assistente, "assistente_atual", None)
+    monkeypatch.setattr(estado, "captando", False)
+    with pytest.raises(KeyboardInterrupt):
+        assistente.Assistente(types.SimpleNamespace()).rodar()
+    assert visto == {"ao_ouvir": True, "ao_transcrever": True}
+    assert estado.captando is False, "depois de transcrever, volta para a espera"
+
+
 def test_cor_da_bolinha_so_aceita_dourado_ou_vermelho_e_chega_na_pagina(monkeypatch, tmp_path):
     padrao, regra, vale_na_hora = configuracoes.CAMPOS["STARK_COR_BOLINHA"]
-    assert padrao == "dourado" and vale_na_hora
-    assert regra.match("dourado") and regra.match("vermelho") and not regra.match("verde") and not regra.match("#fff")
+    assert padrao == "misto" and vale_na_hora
+    assert all(regra.match(c) for c in ("misto", "dourado", "vermelho")) and not regra.match("verde") and not regra.match("#fff")
     monkeypatch.setattr(configuracoes, "ARQUIVO_CHAVES", tmp_path / "chaves.env")
     cliente = TestClient(servidor.app)
     assert cliente.post("/configuracoes", json={"STARK_COR_BOLINHA": "vermelho"}).status_code == 200
     assert cliente.get("/estado").json()["cor_bolinha"] == "vermelho"
+    assert cliente.post("/configuracoes", json={"STARK_COR_BOLINHA": "misto"}).status_code == 200
     assert cliente.post("/configuracoes", json={"STARK_COR_BOLINHA": "verde"}).status_code == 400
     monkeypatch.delenv("STARK_COR_BOLINHA")
 
@@ -371,17 +436,45 @@ def pagina(endereco):
         navegador.close()
 
 
-def _com_estado(pg, modo="parado", mudo=False):
-    pg.route("**/estado", lambda rota: rota.fulfill(json={"modo": modo, "mudo": mudo, "microfone": True, "som": True}))
+def _com_estado(pg, modo="parado", mudo=False, **resto):
+    pg.route("**/estado", lambda rota: rota.fulfill(json={"modo": modo, "mudo": mudo, "microfone": True, "som": True, **resto}))
 
 
-@pytest.mark.parametrize("modo", ["parado", "ouvindo", "pensando", "falando"])
-def test_a_bolinha_acompanha_o_estado_do_stark(pagina, modo):
+@pytest.mark.parametrize("estado_do_stark,aparencia", [
+    ({"modo": "ouvindo", "captando": False}, "espera"),  # microfone aberto esperando o "Stark": é a espera, não o azul
+    ({"modo": "ouvindo"}, "espera"),
+    ({"modo": "ouvindo", "captando": True}, "ouvindo"),  # alguém falando de verdade
+    ({"modo": "parado"}, "parado"),  # voz desligada
+    ({"modo": "pensando"}, "pensando"),
+    ({"modo": "falando"}, "falando"),
+    ({"modo": "algo-novo"}, "parado"),
+])
+def test_a_bolinha_acompanha_o_estado_do_stark(pagina, estado_do_stark, aparencia):
     pg, endereco = pagina
-    _com_estado(pg, modo)
+    _com_estado(pg, **estado_do_stark)
     pg.goto(f"{endereco}/bolinha.html")
-    pg.wait_for_function(f"document.body.dataset.modo === '{modo}'", timeout=3000)
+    pg.wait_for_function(f"document.body.dataset.modo === '{aparencia}'", timeout=3000)
     assert pg.evaluate("document.body.classList.contains('mudo')") is False
+
+
+def test_na_espera_a_bolinha_usa_a_cor_escolhida_e_nao_o_azul(pagina):
+    """Era o bug: com a voz ligada o Stark fica o tempo todo em "ouvindo", e a bolinha ficava azul parada."""
+    pg, endereco = pagina
+    _com_estado(pg, modo="ouvindo", captando=False, cor_bolinha="dourado")
+    pg.goto(f"{endereco}/bolinha.html")
+    pg.wait_for_function("document.body.dataset.modo === 'espera'", timeout=3000)
+    pg.wait_for_timeout(450)
+    assert pg.evaluate("getComputedStyle(document.querySelector('.anel')).borderTopColor") == "rgb(242, 198, 97)"
+    assert pg.evaluate("getComputedStyle(document.querySelector('.nucleo')).animationName") == "respira"
+
+
+def test_voz_desligada_deixa_a_bolinha_apagada(pagina):
+    pg, endereco = pagina
+    _com_estado(pg, modo="parado")
+    pg.goto(f"{endereco}/bolinha.html")
+    pg.wait_for_function("document.body.dataset.modo === 'parado'", timeout=3000)
+    assert float(pg.evaluate("getComputedStyle(document.querySelector('.bola')).opacity")) < 0.6
+    assert pg.evaluate("getComputedStyle(document.querySelector('.nucleo')).animationName") == "none"
 
 
 def test_microfone_mudo_aparece_na_bolinha(pagina):
@@ -450,7 +543,7 @@ def test_botao_direito_abre_o_menu_e_nao_o_do_navegador(pagina):
     assert pg.evaluate("window.__chamadas") == ["menu"]
 
 
-@pytest.mark.parametrize("cor,esperado", [("vermelho", "vermelho"), ("dourado", "dourado"), ("qualquer", "dourado")])
+@pytest.mark.parametrize("cor,esperado", [("vermelho", "vermelho"), ("dourado", "dourado"), ("misto", "misto"), ("qualquer", "misto")])
 def test_a_cor_escolhida_chega_na_bolinha(pagina, cor, esperado):
     pg, endereco = pagina
     pg.route("**/estado", lambda rota: rota.fulfill(json={"modo": "parado", "mudo": False, "cor_bolinha": cor}))
@@ -459,14 +552,38 @@ def test_a_cor_escolhida_chega_na_bolinha(pagina, cor, esperado):
     # a cor que aparece de verdade no anel (e não só a variável): a variável sozinha enganou uma vez
     pg.wait_for_timeout(450)  # o anel troca de cor aos poucos (0,3 s)
     anel = pg.evaluate("getComputedStyle(document.querySelector('.anel')).borderTopColor")
-    assert anel == ("rgb(255, 74, 79)" if esperado == "vermelho" else "rgb(242, 198, 97)")
+    assert anel == ("rgb(255, 74, 79)" if esperado == "vermelho" else "rgb(242, 198, 97)")  # misto parado = dourado
+
+
+@pytest.mark.parametrize("modo,captando,cor_do_anel", [
+    ("ouvindo", False, "rgb(242, 198, 97)"),   # espera: dourado
+    ("pensando", False, "rgb(255, 74, 79)"),   # pensando: vermelho
+    ("falando", False, "rgb(255, 74, 79)"),    # falando: vermelho
+    ("ouvindo", True, "rgb(127, 215, 255)"),   # ouvindo você: azul, como sempre
+])
+def test_cor_mista_dourado_na_espera_e_vermelho_ao_pensar_e_falar(pagina, modo, captando, cor_do_anel):
+    pg, endereco = pagina
+    pg.route("**/estado", lambda rota: rota.fulfill(json={"modo": modo, "captando": captando, "mudo": False, "cor_bolinha": "misto"}))
+    pg.goto(f"{endereco}/bolinha.html")
+    pg.wait_for_function("document.body.dataset.cor === 'misto'", timeout=3000)
+    pg.wait_for_timeout(450)
+    assert pg.evaluate("getComputedStyle(document.querySelector('.anel')).borderTopColor") == cor_do_anel
+
+
+def test_cor_mista_no_mudo_continua_cinza(pagina):
+    pg, endereco = pagina
+    pg.route("**/estado", lambda rota: rota.fulfill(json={"modo": "falando", "mudo": True, "cor_bolinha": "misto"}))
+    pg.goto(f"{endereco}/bolinha.html")
+    pg.wait_for_function("document.body.classList.contains('mudo')", timeout=3000)
+    pg.wait_for_timeout(450)
+    assert pg.evaluate("getComputedStyle(document.querySelector('.anel')).borderTopColor") == "rgb(138, 143, 151)"
 
 
 @pytest.mark.parametrize("modo,cor,esperado", [("ouvindo", "vermelho", "rgb(127, 215, 255)"), ("falando", "vermelho", "rgb(255, 74, 79)"),
                                                ("pensando", "dourado", "rgb(242, 198, 97)")])
 def test_so_o_ouvindo_e_o_mudo_fogem_da_cor_escolhida(pagina, modo, cor, esperado):
     pg, endereco = pagina
-    pg.route("**/estado", lambda rota: rota.fulfill(json={"modo": modo, "mudo": False, "cor_bolinha": cor}))
+    pg.route("**/estado", lambda rota: rota.fulfill(json={"modo": modo, "mudo": False, "cor_bolinha": cor, "captando": modo == "ouvindo"}))
     pg.goto(f"{endereco}/bolinha.html")
     pg.wait_for_function(f"document.body.dataset.modo === '{modo}' && document.body.dataset.cor === '{cor}'", timeout=3000)
     pg.wait_for_timeout(450)  # o anel troca de cor aos poucos (0,3 s)
