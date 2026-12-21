@@ -20,3 +20,14 @@ desktop.ini
 .DS_Store
 .vscode/
 .idea/
+
+# Áudios gerados pelo Comparar vozes
+amostras/
+
+# Ferramentas
+.ruff_cache/
+.mypy_cache/
+
+# Sobras de tarefas pontuais
+_commits/
+fazer-commits.cmd

@@ -29,6 +29,8 @@ async function estado() {
     document.body.classList.toggle('mudo', e.mudo);
     $('btn-mudo').setAttribute('aria-pressed', String(e.mudo));
     $('btn-mudo').textContent = e.mudo ? 'MUDO' : 'MIC';
+    $('btn-som').setAttribute('aria-pressed', String(!e.som));
+    $('btn-parar').hidden = e.modo !== 'falando';
     $('estado').querySelector('span').textContent = e.mudo ? 'MICROFONE MUDO' : ROTULOS[e.modo] || e.modo.toUpperCase();
     $('h-estado').textContent = e.mudo ? 'MUDO' : ROTULOS[e.modo] || '';
     // o holograma pega o estado por mensagem (como na janela principal)
@@ -167,6 +169,17 @@ async function alternarMudo() {
   estado();
 }
 
+async function alternarSom() {
+  const ligado = $('btn-som').getAttribute('aria-pressed') === 'true';  // pressionado = som desligado
+  $('btn-som').setAttribute('aria-pressed', String(!ligado));
+  await fetch('/som', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ligado }) }).catch(() => {});
+  estado();
+}
+
+function pararFala() {
+  fetch('/parar', { method: 'POST' }).catch(() => {});
+}
+
 async function enviar(evento) {
   evento.preventDefault();
   const texto = $('msg').value.trim();
@@ -189,6 +202,9 @@ async function enviar(evento) {
 function iniciar() {
   $('chat').addEventListener('submit', enviar);
   $('btn-mudo').addEventListener('click', alternarMudo);
+  $('btn-som').addEventListener('click', alternarSom);
+  $('btn-parar').addEventListener('click', pararFala);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') pararFala(); });
   $('e-pilha').innerHTML = '<i></i>'.repeat(BLOCOS_ENERGIA);
   relogio(); estado(); telemetria(); clima(); agenda(); lembretes(); legenda();
   setInterval(relogio, 1000);

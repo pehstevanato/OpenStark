@@ -89,7 +89,7 @@ body[data-modo=ouvindo] .humanoide .cab i,body[data-modo=falando] .humanoide .ca
 .energia .sub{display:flex;justify-content:space-between;font-size:9px;color:var(--fraco)}
 
 /* base */
-.base{position:fixed;left:50%;bottom:44px;transform:translateX(-50%);width:min(900px,calc(100vw - 840px));text-align:center}
+.base{position:fixed;left:50%;bottom:44px;transform:translateX(-50%);width:min(900px,calc(100vw - 940px));text-align:center}
 .estado{display:inline-flex;align-items:center;gap:10px;padding:5px 16px;border:1px solid var(--ambar);background:var(--painel);
   font-size:11px;letter-spacing:.36em;color:var(--ouro)}
 .estado i{width:8px;height:8px;border-radius:50%;background:var(--ouro)}
@@ -117,7 +117,7 @@ body.iniciando .boot{animation:boot 1.6s steps(1) forwards}
 [hidden]{display:none!important}
 
 /* comando: microfone e chat */
-.comando{position:fixed;left:44px;bottom:44px;width:360px}
+.comando{position:fixed;left:44px;bottom:44px;width:400px}
 .comando h3{display:flex;justify-content:space-between}
 .comando .dica{color:var(--fraco);letter-spacing:.18em;font-size:9px}
 #chat{display:flex;gap:6px}
@@ -127,5 +127,7 @@ body.iniciando .boot{animation:boot 1.6s steps(1) forwards}
 #chat button{background:#0C0305;border:1px solid var(--ambar);color:var(--ouro);font:600 11px 'JetBrains Mono',monospace;letter-spacing:.1em;padding:0 12px;cursor:pointer}
 #chat button:hover{background:#2A0E12}
 #chat button[type=submit]{background:var(--vermelho);border-color:var(--vermelho);color:var(--claro)}
+#chat .parar-btn{background:var(--vermelho);border-color:var(--vermelho);color:var(--claro);padding:0 10px}
+#chat .parar-btn[hidden]{display:none}
 #chat .mudo-btn[aria-pressed=true]{border-color:var(--vermelho);color:#FF6B70;text-decoration:line-through}
 .comando .aviso{margin-top:6px;font-size:10px;color:var(--fraco);min-height:12px}

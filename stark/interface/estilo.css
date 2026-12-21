@@ -196,3 +196,13 @@ body[data-janela=maximizada] .icone .ic-restaurar,body[data-janela=tela_cheia] .
 .tele .trilho.bateria.baixa div{background:var(--vermelho);animation:pisca 1s steps(2) infinite}
 .tele .par.sub{margin-top:5px;color:var(--fraco)}
 @keyframes pisca{50%{opacity:.35}}
+
+/* som e parar a fala */
+.btn-som,.btn-parar{width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:transparent}
+.btn-som{border:1px solid #3A2E1A;color:var(--ouro)}
+.btn-som .ic-desligado{display:none}
+.btn-som[aria-pressed=false]{border-color:#4A1D1A;background:rgba(179,38,30,.18);color:#F08A80}
+.btn-som[aria-pressed=false] .ic-desligado{display:block}.btn-som[aria-pressed=false] .ic-ligado{display:none}
+.btn-parar{display:none;border:1px solid var(--vermelho);color:#F08A80;animation:pisca-parar 1.2s ease-in-out infinite}
+.btn-parar.visivel{display:flex}
+@keyframes pisca-parar{50%{background:rgba(179,38,30,.25)}}
