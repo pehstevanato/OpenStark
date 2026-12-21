@@ -8,7 +8,7 @@ import httpx
 
 from conftest import resposta_nvidia
 from stark import cerebro as modulo
-from stark.config import MODELO_PADRAO, MODELOS_CANDIDATOS
+from stark.nucleo.config import MODELO_PADRAO, MODELOS_CANDIDATOS
 
 
 def test_modelo_aposentado_410_passa_para_o_reserva(cerebro_falso):
@@ -90,7 +90,7 @@ def test_escolhe_o_mais_rapido_e_ignora_quem_falhou(monkeypatch):
 
 
 def test_conversa_completa_registra_tokens(cerebro_falso):
-    from stark import uso
+    from stark.nucleo import uso
 
     antes = uso.resumo()["tokens_hoje"]
     c = cerebro_falso(lambda req: resposta_nvidia("Pronto.", tokens=(50, 5)))
@@ -100,3 +100,51 @@ def test_conversa_completa_registra_tokens(cerebro_falso):
 
 def test_tira_o_raciocinio_entre_think():
     assert modulo.limpar_resposta("<think>hmm</think> Olá, chefe.") == "Olá, chefe."
+
+
+def test_personalidade_zoeira_sem_chamar_de_chefe():
+    """O Stark é resenha com o usuário e não usa um apelido fixo toda hora."""
+    assert "resenha" in modulo.PERSONALIDADE
+    assert "'chefe' de vez em quando" in modulo.PERSONALIDADE and "nunca" in modulo.PERSONALIDADE
+    import inspect
+    assert "chefe." not in inspect.getsource(modulo.Cerebro._responder)
+
+
+def test_stark_pesquisa_sozinho_e_conversa_de_verdade():
+    """O prompt manda pesquisar o que ele não conhece sem esperar um "pesquisa isso", e trata assunto triste com cuidado."""
+    from stark.ferramentas.base import REGISTRO
+
+    p = modulo.PERSONALIDADE
+    assert "pesquise na web na hora, sem ele pedir" in p
+    assert "sem perguntar 'o que é isso?'" in p
+    assert "nada de piada" in p
+    assert "pesquise o texto inteiro antes de dizer que não entendeu" in p
+    descricao = str(REGISTRO["pesquisar_na_web"])
+    assert "sem o usuário pedir" in descricao
+
+
+def test_o_modelo_pode_pesquisar_sozinho_e_comentar(cerebro_falso, monkeypatch):
+    """Fluxo completo com o modelo simulado: ele pede pesquisar_na_web sozinho e responde com base no resultado."""
+    from stark.ferramentas import base
+
+    buscas = []
+    monkeypatch.setitem(base.REGISTRO["pesquisar_na_web"], "funcao",
+                        lambda consulta, noticias=False: buscas.append(consulta) or "Orelha: um cachorro que virou notícia.")
+    rodada = []
+
+    def handler(req):
+        corpo = json.loads(req.content)
+        rodada.append([m["role"] for m in corpo["messages"]])
+        if len(rodada) == 1:
+            return httpx.Response(200, json={
+                "choices": [{"message": {"role": "assistant", "content": "", "tool_calls": [{
+                    "id": "c1", "type": "function",
+                    "function": {"name": "pesquisar_na_web", "arguments": json.dumps({"consulta": "cachorro Orelha"})}}]}}],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 5}})
+        return resposta_nvidia("Pô, vi aqui, o Orelha virou notícia mesmo.")
+
+    c = cerebro_falso(handler)
+    resposta = c.responder("tô de olho no caso do cachorro Orelha")
+    assert buscas == ["cachorro Orelha"]
+    assert "Orelha" in resposta
+    assert "tool" in rodada[1], "o resultado da pesquisa tem que voltar para o modelo antes da resposta"
