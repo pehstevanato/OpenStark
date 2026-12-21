@@ -6,8 +6,10 @@ Projeto pessoal, não comercial, inspirado na arquitetura do [Open Ultron](https
 
 ## Recursos
 
-- **Voz em português:** palavra de ativação "Stark", reconhecimento de fala local (faster-whisper) e voz neural (edge-tts). Depois de uma resposta, dá para continuar a conversa por 10 s sem repetir "Stark".
-- **Cérebro:** Llama 4 Maverick pela API gratuita da NVIDIA, com personalidade de gênio inventor confiante e sarcástico.
+- **Voz em português:** ativação por "Hey Stark" ou só "Stark", reconhecimento de fala local (faster-whisper) e fala em streaming: a primeira frase toca enquanto as outras são geradas. Depois de uma resposta, dá para continuar a conversa por 10 s sem repetir "Stark".
+- **Três motores de voz, todos gratuitos:** Edge (vozes neurais da Microsoft, mais naturais, precisa de internet), Piper (roda no PC, sem internet) e XTTS-v2 (opcional, local, pesado, uso não comercial). Se o Edge ou o XTTS falharem, ele usa o Piper sozinho.
+- **Interromper:** diga "Stark" enquanto ele fala (melhor com fone), aperte Esc ou o botão de parar. Botões separados para microfone e som.
+- **Cérebro:** modelos gratuitos da NVIDIA (escolhe o mais rápido ao abrir), com personalidade de gênio inventor confiante e sarcástico.
 - **Ferramentas:** clima com chuva hora a hora (Open-Meteo), lembretes, abrir apps e sites, volume e mídia, pesquisa na web e notícias (DuckDuckGo). Ele pesquisa antes de afirmar qualquer fato atual, em vez de inventar.
 - **Google Agenda:** lê seus compromissos e cria eventos (abre o Google Agenda preenchido para você salvar).
 - **Gmail:** lê e-mails e cria rascunhos. Nunca envia nada sozinho.
@@ -40,9 +42,9 @@ Testes isolados:
 
 ```powershell
 uv run python -m stark.conversa              # chat pelo terminal
-uv run python -m stark.ouvido                # transcreve o que você fala
-uv run python -m stark.voz "Olá, chefe."     # fala um texto
-uv run python -m stark.voz --listar          # vozes disponíveis
+uv run python -m stark.fala.ouvido                # transcreve o que você fala
+uv run python -m stark.fala.voz "Olá, chefe."     # fala um texto
+uv run python -m stark.fala.voz --listar          # vozes disponíveis
 ```
 
 ## Configurações
@@ -52,7 +54,12 @@ Pela engrenagem no app ou no `~/.stark/chaves.env` (fora do repositório):
 | Variável | Para que serve |
 |---|---|
 | `STARK_CIDADE` | Cidade do clima |
-| `STARK_VOZ`, `STARK_TOM`, `STARK_VELOCIDADE` | Voz e jeito de falar |
+| `STARK_MOTOR_VOZ` | `edge` (padrão), `piper` (local, sem internet) ou `xtts` (local, opcional) |
+| `FISH_API_KEY` (só no `chaves.env`), `STARK_VOZ_FISH`, `STARK_FISH_VELOCIDADE` | Fish Audio: chave da API, `reference_id` da voz (vazio = padrão) e velocidade |
+| `STARK_VOZ_XTTS`, `STARK_XTTS_LICENCA`, `STARK_XTTS_VELOCIDADE`, `STARK_XTTS_DISPOSITIVO` | Voz do XTTS (`Damien Black` ou `ref:arquivo.wav`), aceite da licença (`1`), velocidade e `cpu` (padrão) ou `cuda` |
+| `STARK_VOZ`, `STARK_TOM`, `STARK_VELOCIDADE` | Voz do Edge e jeito de falar |
+| `STARK_VOZ_PIPER`, `STARK_PIPER_RITMO` | Voz local (`pt_BR-faber-medium`, `cadu`, `jeff` ou `edresson-low`) e ritmo |
+| `STARK_SOM`, `STARK_INTERROMPER` | `0` desliga a fala / a interrupção por voz |
 | `STARK_MICROFONE`, `STARK_SENSIBILIDADE` | Qual microfone e quão alto precisa falar |
 | `STARK_STT_MODELO` | Modelo de reconhecimento de fala (`small` padrão, `base` mais rápido) |
 | `STARK_MODELO` | Modelo da NVIDIA |
@@ -63,23 +70,36 @@ Pela engrenagem no app ou no `~/.stark/chaves.env` (fora do repositório):
 
 O que acontece fica em `~/.stark/stark.log`.
 
+## Escolher a voz
+
+Rode `Comparar vozes.cmd`: ele gera as mesmas cinco frases em cada voz (Edge, Piper e, se instalado, XTTS), abre uma página para ouvir lado a lado e mostra quanto tempo cada uma levou para gerar. O fator de tempo real abaixo de 1 significa que dá para falar ao vivo.
+
+**XTTS-v2 (opcional):** `uv sync --extra xtts`. O modelo tem ~2 GB e a licença (Coqui CPML) permite só uso **não comercial**; o Stark só o baixa depois que você marcar "Li e aceito a licença do XTTS" nas configurações. Em placa Radeon RX 6000 no Windows o PyTorch oficial não usa a GPU, então o XTTS roda na CPU e pode ficar mais lento que a fala; o Comparar vozes mostra isso.
+
+**Fish Audio (opcional, online):** crie a chave em fish.audio/app/developers e coloque `FISH_API_KEY=...` no `~/.stark/chaves.env` (nunca na interface). O Stark só usa o modelo gratuito `s3-pro-free` (sem garantia de latência, com limites de uso justo que a documentação não detalha) e recusa qualquer modelo pago; liberar o pago exige `STARK_FISH_PAGO=1` de propósito. Se o Fish falhar, cai no Piper. `uv run python -m stark.fala.voz --listar-fish` mostra vozes da comunidade em português; algumas imitam pessoas reais, então use só as originais ou autorizadas. Para ouvir: `uv run python -m stark.fala.comparar_vozes --motores fish --fish ID1,ID2 --abrir` (cada frase é uma chamada à API, e só roda quando você pede).
+
+**Voz imitada de uma gravação:** coloque um `.wav` limpo de 6 a 30 segundos em `~/.stark/referencias` e use `ref:nome.wav` como voz do XTTS. Use apenas a sua voz ou a de quem autorizou. O Stark não vem com voz de ator ou dublador.
+
 ## Estrutura
 
-| Arquivo | O que faz |
+| Pasta ou arquivo | O que faz |
 |---|---|
 | `stark/__main__.py` | Ponto de entrada |
-| `stark/config.py`, `stark/configuracoes.py` | Configurações e chaves |
-| `stark/instancia.py` | Trava para só existir um Stark rodando |
 | `stark/cerebro.py` | Personalidade e conversa com o modelo |
-| `stark/ferramentas.py`, `stark/lembretes.py` | Ferramentas principais e lembretes |
-| `stark/agenda.py`, `stark/gmail.py` | Google Agenda e Gmail |
-| `stark/controle_pc.py`, `stark/memoria.py`, `stark/resumo.py` | Controle do PC, memória e resumo do dia |
-| `stark/ouvido.py`, `stark/voz.py`, `stark/assistente.py` | Microfone, fala e o ciclo "Stark" → pedido → resposta |
-| `stark/servidor.py`, `stark/estado.py` | API local e estado ao vivo |
-| `stark/janela.py` | Janela do app e ícone na bandeja |
+| `stark/servidor.py` | API local que a tela usa |
+| `stark/conversa.py` | Chat pelo terminal, para testar sem a janela |
+| `stark/nucleo/` | `config` e `configuracoes` (chaves e opções), `estado` (estado ao vivo), `instancia` (só um Stark por vez), `uso` (energia da IA) |
+| `stark/fala/` | `ouvido` (microfone), `voz` (escolhe o motor, fala em streaming e interrompe), `motores/` (um arquivo por voz: `edge`, `piper`, `xtts`, `fish`), `assistente` ("Stark" → pedido → resposta) e `comparar_vozes` (`Comparar vozes.cmd`) |
+| `stark/ferramentas/` | `base` (registro das ferramentas, clima, web), `agenda`, `gmail`, `controle_pc`, `lembretes`, `memoria` e `resumo` |
+| `stark/desktop/` | `janela` (janela do app e bandeja), `win32` (mover e redimensionar a janela, modo overlay/HUD) e `inicializacao` (iniciar com o Windows) |
 | `stark/interface/` | A tela (HTML, CSS, JS); `cena.js` é o Núcleo e `holograma/` o 3D |
+| `stark/interface/vendor/` | three.js, fontes e o modelo 3D, guardados aqui para a tela funcionar sem internet |
+| `stark/recursos/` | Ícone do app |
+| `tests/` | Testes automáticos |
+| `licencas/`, `NOTICE` | Créditos e licença do que foi adaptado do Open Ultron |
+| `*.cmd` | Atalhos de duplo clique: iniciar, testar e comparar vozes |
 
-Para criar uma ferramenta nova, basta escrever uma função com `@ferramenta(...)` em `stark/ferramentas.py`.
+Para criar uma ferramenta nova, basta escrever uma função com `@ferramenta(...)` em `stark/ferramentas/` (um arquivo novo ou o `base.py`).
 
 ## Testes
 
@@ -104,4 +124,5 @@ Os testes usam uma pasta temporária no lugar do `~/.stark`: não mexem nos seus
 
 ## Créditos
 
+A voz local usa o [Piper](https://github.com/OHF-Voice/piper1-gpl) (GPL-3.0); cada voz tem a própria licença, descrita no `MODEL_CARD` dela.
 Veja `NOTICE`: o visual Holograma é adaptado do Open Ultron (Apache 2.0) e usa a varredura de cabeça Lee Perry-Smith (CC BY 3.0).

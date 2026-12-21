@@ -1,6 +1,6 @@
 [project]
 name = "openstark"
-version = "0.2.0"
+version = "0.3.0"
 description = "Stark: assistente pessoal de voz em português"
 requires-python = ">=3.11"
 dependencies = [
@@ -10,6 +10,7 @@ dependencies = [
     "numpy>=1.26",
     "sounddevice>=0.4",
     "faster-whisper>=1.1",
+    "piper-tts>=1.9",
     "edge-tts>=7.0",
     "miniaudio>=1.61",
     "ddgs>=9.0",
@@ -20,6 +21,10 @@ dependencies = [
     "icalendar>=6.0",
     "recurring-ical-events>=3.0",
 ]
+
+[project.optional-dependencies]
+# Motor de voz XTTS-v2 (opcional, pesado: PyTorch + modelo de ~2 GB). Instale com:  uv sync --extra xtts
+xtts = ["coqui-tts[cpu,codec]>=0.27"]  # cpu = PyTorch; codec = torchcodec (o PyTorch 2.9+ exige para ler áudio)
 
 [project.scripts]
 stark = "stark.__main__:main"

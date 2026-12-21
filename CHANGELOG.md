@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.3.0 — 2026-12-21
+
+### Novidades
+
+- **Mover a janela:** é só arrastar pela barra de cima (antes só dava para maximizar e redimensionar).
+- **Iniciar com o Windows:** caixa nas configurações. Ao ligar o PC o Stark abre só na bandeja, perto do relógio, sem janela por cima do que você está fazendo.
+- **Tela 100% offline:** as fontes, o three.js e o modelo 3D do holograma agora ficam em `stark/interface/vendor/` (antes vinham do Google Fonts e do jsDelivr). Teste automático garante que a tela não chama a internet.
+- **Painel VOZ mostra a voz do motor ativo** (antes mostrava sempre a do Edge) e dá para dar um nome a ela (ex.: Tony).
+- **Motores de voz separados:** `stark/fala/motores/` tem um arquivo para cada (Edge, Piper, XTTS, Fish); o `voz.py` só escolhe o motor e toca.
+- **Código organizado em pastas:** `nucleo/`, `fala/`, `ferramentas/` e `desktop/` dentro de `stark/`. Os comandos mudaram: `python -m stark.fala.voz`, `stark.fala.ouvido` e `stark.fala.comparar_vozes`.
+- **Ativação por "Hey Stark"** (continua valendo só "Stark").
+- **Fala em streaming:** a resposta é falada frase por frase; a primeira toca enquanto as outras são geradas.
+- **Interromper a fala:** dizendo "Stark" no meio (melhor com fone), com Esc ou com o botão de parar, na janela e no HUD. Dá para já emendar um pedido novo: "Stark, para e me diz as horas".
+- **Botão de som**, separado do microfone, na janela, no HUD e na bandeja: desligado, ele responde só por texto.
+- **Voz local (Piper)**, sem internet, com quatro vozes masculinas em português do Brasil. Se o Edge falhar, ele usa a voz local sozinho.
+- **Motor XTTS-v2 (opcional, local):** vozes do próprio modelo ou uma gravação sua em `~/.stark/referencias`. Só baixa depois de você aceitar a licença (uso não comercial). Instalação: `uv sync --extra xtts`.
+- **Motor Fish Audio (opcional, online):** só o modelo gratuito `s3-pro-free`, recusa modelos pagos, chave só no `chaves.env`, cai no Piper se falhar. Entra no Comparar vozes quando você pede.
+- **Comparar vozes:** `Comparar vozes.cmd` gera as mesmas 5 frases em cada voz e abre uma página para ouvir lado a lado, com o tempo de geração de cada uma.
+- Testes novos de voz, interrupção e "Hey Stark".
+
+### Correções
+
+- Salvar uma configuração falhava se a pasta `~/.stark` ainda não existisse.
+
 ## v0.2.0 — 19/12/2026
 
 ### Novidades

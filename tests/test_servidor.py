@@ -55,3 +55,16 @@ def test_versao_igual_em_todo_lugar():
     assert pyproject == __version__
     assert f"v{__version__.rsplit('.', 1)[0]}<" in (raiz / "stark/interface/index.html").read_text(encoding="utf-8")
     assert f"## v{__version__}" in (raiz / "CHANGELOG.md").read_text(encoding="utf-8")
+
+
+def test_versao_da_tela_acompanha_a_do_pacote():
+    """A tela mostra v<maior>.<menor>; ela não pode ficar para trás quando a versão sobe."""
+    from pathlib import Path
+
+    from stark import __version__
+
+    maior_menor = ".".join(__version__.split(".")[:2])
+    html = (Path(servidor.__file__).parent / "interface" / "index.html").read_text(encoding="utf-8")
+    assert f"v{maior_menor}<" in html, f"index.html precisa mostrar v{maior_menor}"
+    projeto = (Path(servidor.__file__).parent.parent / "pyproject.toml").read_text(encoding="utf-8")
+    assert f'version = "{__version__}"' in projeto, "pyproject.toml e stark/__init__.py com versões diferentes"
