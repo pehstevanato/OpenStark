@@ -9,5 +9,10 @@ textos e a ligação com a interface do Stark.
 
 Esse visual usa a varredura de cabeça "Lee Perry-Smith" de Lee Perry-Smith
 (Infinite Realities), sob Creative Commons Attribution 3.0
-(https://creativecommons.org/licenses/by/3.0/), carregada dos exemplos do
-three.js. three.js é (c) dos autores do three.js, licença MIT.
+(https://creativecommons.org/licenses/by/3.0/), que vem nos exemplos do
+three.js (stark/interface/vendor/modelos/). three.js (stark/interface/vendor/three/)
+é dos autores do three.js, licença MIT (licencas/MIT-three.js.txt).
+
+As fontes Chakra Petch, Inter e JetBrains Mono (stark/interface/vendor/fontes/,
+via Fontsource) são distribuídas sob a SIL Open Font License 1.1 (licencas/OFL-*.txt).
+Tudo isso fica dentro do projeto para a tela funcionar sem internet.

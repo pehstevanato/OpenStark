@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Stark HUD</title>
+<link rel="stylesheet" href="vendor/fontes/fontes.css">
 <link rel="stylesheet" href="hud.css">
 </head>
 <body class="iniciando">
@@ -74,7 +75,9 @@
   <h3>COMANDO <span class="dica">CTRL+ALT+H FECHA O HUD</span></h3>
   <form id="chat" autocomplete="off">
     <button type="button" id="btn-mudo" class="mudo-btn" aria-pressed="false" title="Ligar ou silenciar o microfone">MIC</button>
-    <input id="msg" type="text" placeholder="Digite para o Stark…" aria-label="Mensagem para o Stark">
+    <button type="button" id="btn-som" class="mudo-btn" aria-pressed="false" title="Ligar ou desligar a fala (o texto continua)">SOM</button>
+    <button type="button" id="btn-parar" class="parar-btn" title="Parar a fala (Esc)">■</button>
+    <input id="msg" type="text" placeholder="Digite ou diga “Hey Stark”…" aria-label="Mensagem para o Stark">
     <button type="submit" id="enviar" title="Enviar">➤</button>
   </form>
   <div class="aviso" id="aviso"></div>

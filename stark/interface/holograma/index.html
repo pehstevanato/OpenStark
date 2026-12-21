@@ -11,8 +11,8 @@
 </style>
 <script type="importmap">
 { "imports": {
-    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    "three": "../vendor/three/three.module.js",
+    "three/addons/": "../vendor/three/addons/"
 } }
 </script>
 </head>
@@ -1011,7 +1011,7 @@ function setBust(geometries) {
 
 // ------------------------------------------------------------------------------------------------ default bust: a real head scan, made featureless
 // "Infinite, 3D Head Scan" by Lee Perry-Smith (CC BY 3.0, www.triplegangers.com / ir-ltd.net), as shipped with three.js.
-const LPS = { url: 'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r170/examples/models/gltf/LeePerrySmith/LeePerrySmith.glb', crown: 3.9725, chin: -0.65, clip: -0.94 };   // clip: just below the jaw (world y -1.05)
+const LPS = { url: '../vendor/modelos/LeePerrySmith.glb', crown: 3.9725, chin: -0.65, clip: -0.94 };   // clip: just below the jaw (world y -1.05)
 
 function solve(A, b) {   // Gaussian elimination with partial pivoting
   const n = b.length;
