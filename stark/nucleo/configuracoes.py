@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import re
 
-from .config import ARQUIVO_CHAVES
+from stark.nucleo.config import ARQUIVO_CHAVES
 
 # nome: (padrão, validação, vale na hora?)
 CAMPOS = {
@@ -14,6 +14,16 @@ CAMPOS = {
     "STARK_SENSIBILIDADE": ("0.01", re.compile(r"^0?\.\d{1,4}$"), True),
     "STARK_VOZ_ATIVA": ("1", re.compile(r"^[01]$"), False),
     "STARK_VISUAL": ("nucleo", re.compile(r"^(nucleo|holograma)$"), True),
+    "STARK_MOTOR_VOZ": ("edge", re.compile(r"^(edge|piper|xtts|fish)$"), True),
+    "STARK_VOZ_PIPER": ("pt_BR-faber-medium", re.compile(r"^pt_BR-(faber|cadu|jeff)-medium$|^pt_BR-edresson-low$"), True),
+    "STARK_VOZ_XTTS": ("Damien Black", re.compile(r"^[\w .'-]{2,60}$|^ref:[\w .'-]{1,60}\.wav$"), True),
+    "STARK_VOZ_FISH": ("", re.compile(r"^[A-Za-z0-9_-]{0,64}$"), True),
+    "STARK_NOME_VOZ": ("", re.compile(r"^[^<>\n]{0,30}$"), True),
+    "STARK_FISH_ESTILO": ("", re.compile(r"^[^\[\]<>|\n]{0,80}$"), True),
+    "STARK_FISH_TEMPERATURA": ("", re.compile(r"^$|^(0(\.\d{1,2})?|1(\.0{1,2})?)$"), True),
+    "STARK_XTTS_LICENCA": ("0", re.compile(r"^[01]$"), True),
+    "STARK_SOM": ("1", re.compile(r"^[01]$"), True),
+    "STARK_INTERROMPER": ("1", re.compile(r"^[01]$"), True),
 }
 
 
@@ -39,6 +49,7 @@ def salvar_configuracoes(novas: dict) -> list[str]:
         if nome in pendentes and not linha.lstrip().startswith("#"):
             linhas[i] = f"{nome}={pendentes.pop(nome)}"
     linhas += [f"{nome}={valor}" for nome, valor in pendentes.items()]
+    ARQUIVO_CHAVES.parent.mkdir(parents=True, exist_ok=True)  # pasta ~/.stark pode ainda não existir
     ARQUIVO_CHAVES.write_text("\n".join(linhas) + "\n", encoding="utf-8")
 
     reiniciar = []

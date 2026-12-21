@@ -9,7 +9,7 @@ import time
 from datetime import datetime
 from typing import Callable
 
-from .config import PASTA_STARK
+from stark.nucleo.config import PASTA_STARK
 
 ARQUIVO_LEMBRETES = PASTA_STARK / "lembretes.json"
 INTERVALO_VERIFICACAO = 10  # segundos

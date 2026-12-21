@@ -14,7 +14,7 @@ import time
 from collections import deque
 from datetime import date
 
-from .config import PASTA_STARK
+from stark.nucleo.config import PASTA_STARK
 
 ARQUIVO = PASTA_STARK / "uso.json"
 _trava = threading.Lock()

@@ -16,7 +16,7 @@ from email.header import decode_header, make_header
 from email.message import EmailMessage
 from email.utils import parseaddr
 
-from .ferramentas import ferramenta
+from stark.ferramentas.base import ferramenta
 
 
 def conectar() -> imaplib.IMAP4_SSL:

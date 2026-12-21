@@ -9,7 +9,10 @@ from email.message import EmailMessage
 import httpx
 import pytest
 
-from stark import agenda, gmail, memoria, resumo
+from stark.ferramentas import agenda
+from stark.ferramentas import gmail
+from stark.ferramentas import memoria
+from stark.ferramentas import resumo
 
 
 def test_memoria_guarda_sem_duplicar_e_esquece():

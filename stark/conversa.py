@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import httpx
 
-from .config import HOST, PORTA
+from stark.nucleo.config import HOST, PORTA
 
 
 def conversar_no_terminal() -> None:

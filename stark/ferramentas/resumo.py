@@ -9,8 +9,8 @@ import json
 import os
 from datetime import date, datetime, timedelta
 
-from .config import PASTA_STARK
-from .ferramentas import ferramenta
+from stark.nucleo.config import PASTA_STARK
+from stark.ferramentas.base import ferramenta
 
 ARQUIVO_ULTIMO = PASTA_STARK / "ultimo_resumo.json"
 
@@ -25,9 +25,10 @@ def _tentar(funcao, *args) -> str:
 @ferramenta("Resumo do dia do usuário: clima e chuva por hora, compromissos de hoje, lembretes de hoje e e-mails não lidos. "
             "Use para 'bom dia', 'resumo do dia', 'como está meu dia'.")
 def resumo_do_dia() -> str:
-    from . import agenda, gmail
-    from .ferramentas import ver_clima
-    from .lembretes import obter_agenda
+    from stark.ferramentas import agenda
+    from stark.ferramentas import gmail
+    from stark.ferramentas.base import ver_clima
+    from stark.ferramentas.lembretes import obter_agenda
 
     partes = [f"CLIMA\n{_tentar(ver_clima)}"]
     if os.environ.get("GOOGLE_CALENDAR_ICS"):

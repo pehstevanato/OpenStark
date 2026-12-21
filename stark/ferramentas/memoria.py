@@ -6,8 +6,8 @@ import json
 import threading
 from datetime import datetime
 
-from .config import PASTA_STARK
-from .ferramentas import ferramenta
+from stark.nucleo.config import PASTA_STARK
+from stark.ferramentas.base import ferramenta
 
 ARQUIVO_MEMORIA = PASTA_STARK / "memoria.json"
 LIMITE_NO_PROMPT = 40  # quantas lembranças vão junto em cada conversa

@@ -5,15 +5,16 @@ from __future__ import annotations
 import threading
 from pathlib import Path
 
-from . import servidor, win32
-from .estado import estado
+from stark import servidor
+from stark.desktop import win32
+from stark.nucleo.estado import estado
 
 TITULO = "Stark"
 TITULO_HUD = "Stark HUD"
 
 TAMANHO_MINIMO = (1040, 680)
 ATALHO_HUD = "H"  # Ctrl+Alt+H liga e desliga o HUD
-ICONE = Path(__file__).parent / "recursos" / "stark.ico"
+ICONE = Path(__file__).resolve().parent.parent / "recursos" / "stark.ico"
 
 janela = None
 hud = None
@@ -70,6 +71,10 @@ class Ponte:
     def redimensionar(self, direcao: str) -> None:
         if _moldura["estado"] == "normal" and direcao and set(direcao) <= set("nslo"):
             win32.redimensionar_com_mouse(_hwnd(), direcao, TAMANHO_MINIMO)
+
+    def mover(self) -> None:
+        if _moldura["estado"] == "normal":
+            win32.mover_com_mouse(_hwnd())
 
     def alternar_hud(self) -> bool:
         return alternar_hud()
@@ -180,9 +185,15 @@ def mostrar() -> None:
 
 
 def alternar_mudo() -> None:
-    from .assistente import definir_mudo
+    from stark.fala.assistente import definir_mudo
 
     definir_mudo(not estado.mudo)
+
+
+def alternar_som() -> None:
+    from stark.fala.assistente import definir_som
+
+    definir_som(not estado.som)
 
 
 def sair() -> None:
@@ -228,14 +239,15 @@ def iniciar_icone() -> None:
             pystray.MenuItem("Abrir Stark", lambda: mostrar(), default=True),
             pystray.MenuItem("Modo overlay (Ctrl+Alt+H)", lambda: alternar_hud(), checked=lambda _item: hud is not None),
             pystray.MenuItem("Silenciar microfone", lambda: alternar_mudo(), checked=lambda _item: estado.mudo),
+            pystray.MenuItem("Som (fala) ligado", lambda: alternar_som(), checked=lambda _item: estado.som),
             pystray.MenuItem("Sair", lambda: sair()),
         ),
     )
     icone.run_detached()
 
 
-def abrir_janela(url: str, depurar: bool = False) -> None:
-    """Abre a janela e fica aqui até o Stark ser encerrado."""
+def abrir_janela(url: str, depurar: bool = False, escondida: bool = False) -> None:
+    """Abre a janela e fica aqui até o Stark ser encerrado. Escondida: só o ícone da bandeja (início com o Windows)."""
     global janela, _url
     import webview
 
@@ -247,7 +259,8 @@ def abrir_janela(url: str, depurar: bool = False) -> None:
         height=800,
         min_size=TAMANHO_MINIMO,
         frameless=True,
-        easy_drag=False,  # arrasta só pela barra de cima (classe pywebview-drag-region)
+        easy_drag=False,  # mover é pela barra de cima: o JavaScript chama Ponte.mover
+        hidden=escondida,
         background_color="#07080A",
         js_api=Ponte(),
     )

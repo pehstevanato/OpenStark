@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from stark import ferramentas
-from stark.ferramentas import REGISTRO, executar
+from stark.ferramentas import base as ferramentas
+from stark.ferramentas.base import REGISTRO, executar
 
 
 def test_todas_as_ferramentas_registradas():

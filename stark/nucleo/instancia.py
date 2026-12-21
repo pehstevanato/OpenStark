@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import sys
 
-from .config import PASTA_STARK
+from stark.nucleo.config import PASTA_STARK
 
 NOME_TRAVA = "Local\\OpenStark"
 ERRO_JA_EXISTE = 183  # ERROR_ALREADY_EXISTS do Windows

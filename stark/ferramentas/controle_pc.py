@@ -8,7 +8,7 @@ from __future__ import annotations
 import subprocess
 import sys
 
-from .ferramentas import ferramenta, sem_acentos
+from stark.ferramentas.base import ferramenta, sem_acentos
 
 SEM_JANELA = 0x08000000  # CREATE_NO_WINDOW: não pisca terminal
 
@@ -106,7 +106,7 @@ def fechar_programa(nome: str, confirmado: bool = False) -> str:
     ligar=("boolean", "true liga, false desliga", True),
 )
 def modo_overlay(ligar: bool) -> str:
-    from . import janela
+    from stark.desktop import janela
 
     if janela.janela is None:
         return "A janela do Stark não está aberta, então não dá para ligar o HUD."

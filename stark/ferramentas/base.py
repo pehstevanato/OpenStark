@@ -18,7 +18,7 @@ from typing import Callable
 
 import httpx
 
-from .lembretes import obter_agenda
+from stark.ferramentas.lembretes import obter_agenda
 
 REGISTRO: dict[str, dict] = {}
 
@@ -298,7 +298,9 @@ def abrir_site(endereco: str) -> str:
 @ferramenta(
     "Pesquisa na internet e devolve os principais resultados. Use SEMPRE antes de afirmar qualquer fato "
     "atual ou que você não saiba com certeza: notícias, preços, cotações, resultados de jogos, horários, "
-    "eventos, lançamentos, pessoas e números em geral.",
+    "eventos, lançamentos, pessoas e números em geral. Use também por conta própria, sem o usuário pedir, quando ele "
+    "citar algo específico que você não conhece bem (um caso, um bicho ou pessoa famosa, um meme, um jogo, um lugar, "
+    "um produto): pesquise para entrar no assunto antes de comentar.",
     consulta=("string", "O que pesquisar, de preferência em português", True),
     noticias=("boolean", "true para buscar só notícias recentes", False),
 )
@@ -319,4 +321,8 @@ def pesquisar_na_web(consulta: str, noticias: bool = False) -> str:
 
 
 # Ferramentas que ficam em outros arquivos (registram-se ao serem importadas)
-from . import agenda, controle_pc, gmail, memoria, resumo  # noqa: E402,F401
+from stark.ferramentas import agenda  # noqa: E402,F401
+from stark.ferramentas import controle_pc  # noqa: E402,F401
+from stark.ferramentas import gmail  # noqa: E402,F401
+from stark.ferramentas import memoria  # noqa: E402,F401
+from stark.ferramentas import resumo  # noqa: E402,F401

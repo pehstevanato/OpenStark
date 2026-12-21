@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from stark import uso
+from stark.nucleo import uso
 
 
 def test_bateria_desce_com_os_pedidos_e_usa_o_limite_configurado(monkeypatch):

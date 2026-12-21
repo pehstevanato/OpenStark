@@ -1,6 +1,6 @@
 """Ouvido do Stark: capta o microfone, separa as falas e transcreve em português.
 
-Teste: `uv run python -m stark.ouvido` lista os microfones e transcreve o que você falar.
+Teste: `uv run python -m stark.fala.ouvido` lista os microfones e transcreve o que você falar.
 """
 
 from __future__ import annotations
@@ -63,11 +63,15 @@ class Ouvido:
         while not self.fila.empty():
             self.fila.get_nowait()
 
-    def proxima_fala(self, espera: float | None = None) -> np.ndarray | None:
+    def proxima_fala(
+        self, espera: float | None = None, cancelar: threading.Event | None = None, fator: float = 1.0
+    ) -> np.ndarray | None:
         """Espera alguém falar e devolve o áudio dessa fala.
 
         Detecta fala pela energia do som comparada ao ruído do ambiente.
         Com `espera`, desiste e devolve None se ninguém começar a falar a tempo.
+        Com `cancelar`, desiste (None) quando o evento for ligado.
+        `fator` > 1 exige falar mais alto (usado enquanto o próprio Stark fala, por causa do eco).
         """
         antes = deque(maxlen=10)  # guarda ~0,3 s antes da fala, para não cortar o começo
         ruido = 0.005
@@ -78,9 +82,16 @@ class Ouvido:
         esperados = 0
 
         while True:
-            pedaco = self.fila.get()
+            try:
+                pedaco = self.fila.get(timeout=0.2)
+            except queue.Empty:
+                if cancelar is not None and cancelar.is_set():
+                    return None
+                continue
+            if cancelar is not None and cancelar.is_set():
+                return None
             volume = float(np.sqrt(np.mean(pedaco**2)))
-            limiar = max(self.limiar_minimo, ruido * 3)
+            limiar = max(self.limiar_minimo, ruido * 3) * fator
 
             if not falando:
                 antes.append(pedaco)
@@ -115,7 +126,7 @@ class Ouvido:
             language="pt",
             beam_size=1,
             vad_filter=True,
-            hotwords="Stark",  # ajuda o Whisper a escrever "Stark" e não "estar"
+            hotwords="Hey Stark",  # ajuda o Whisper a escrever "Stark" e não "estar"
             without_timestamps=True,
         )
         texto = " ".join(t.text for t in trechos).strip()

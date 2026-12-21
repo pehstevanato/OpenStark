@@ -1,4 +1,4 @@
-"""Truques do Windows que o pywebview não faz sozinho: redimensionar a janela sem borda,
+"""Truques do Windows que o pywebview não faz sozinho: mover e redimensionar a janela sem borda,
 maximizar respeitando a barra de tarefas, e deixar o HUD transparente ao clique."""
 
 from __future__ import annotations
@@ -12,13 +12,12 @@ from ctypes import wintypes
 NO_WINDOWS = sys.platform == "win32"
 
 GWL_EXSTYLE = -20
-WS_EX_TRANSPARENT = 0x20
 WS_EX_TOOLWINDOW = 0x80
-WS_EX_LAYERED = 0x80000
 WS_EX_NOACTIVATE = 0x8000000
 WS_EX_APPWINDOW = 0x40000
 LWA_COLORKEY = 0x1
 LWA_ALPHA = 0x2
+SWP_NOSIZE = 0x1
 SWP_NOZORDER = 0x4
 SWP_NOACTIVATE = 0x10
 SWP_SHOWWINDOW = 0x40
@@ -121,6 +120,25 @@ def redimensionar_com_mouse(hwnd: int, direcao: str, minimo: tuple[int, int]) ->
             time.sleep(1 / 120)
 
     threading.Thread(target=seguir, daemon=True).start()
+
+
+def mover_com_mouse(hwnd: int) -> threading.Thread:
+    """Arrasta a janela enquanto o botão esquerdo estiver apertado (a janela não tem a barra do Windows)."""
+
+    def seguir() -> None:
+        inicio = wintypes.POINT()
+        user32.GetCursorPos(ctypes.byref(inicio))
+        esquerda, topo, _, _ = retangulo(hwnd)
+        ponto = wintypes.POINT()
+        while user32.GetAsyncKeyState(VK_LBUTTON) & 0x8000:
+            user32.GetCursorPos(ctypes.byref(ponto))
+            user32.SetWindowPos(hwnd, None, esquerda + ponto.x - inicio.x, topo + ponto.y - inicio.y, 0, 0,
+                                SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)
+            time.sleep(1 / 120)
+
+    fio = threading.Thread(target=seguir, daemon=True, name="stark-mover")
+    fio.start()
+    return fio
 
 
 def janela_de_fundo(hwnd: int) -> None:

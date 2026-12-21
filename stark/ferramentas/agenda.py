@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta
 
 import httpx
 
-from .ferramentas import ferramenta
+from stark.ferramentas.base import ferramenta
 
 DIAS_SEMANA = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
 
