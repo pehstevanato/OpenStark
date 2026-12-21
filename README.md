@@ -16,7 +16,7 @@ Projeto pessoal, não comercial, inspirado na arquitetura do [Open Ultron](https
 - **Controle do PC:** travar a tela, brilho, desligar/reiniciar/suspender e fechar programas (sempre pergunta antes).
 - **Memória:** lembra o que você conta sobre você entre conversas ("lembra que eu torço para o Corinthians").
 - **Resumo da manhã:** na primeira abertura do dia, de manhã, dá bom dia com clima, agenda, lembretes e e-mails.
-- **Bolinha no canto da tela:** uma bolinha redonda, sempre no topo, mostra o que o Stark está fazendo (espera, ouvindo, pensando, falando, mudo). Clique abre a janela, arrastar muda de lugar. Liga e desliga nas configurações ou pela bandeja.
+- **Bolinha no canto da tela:** uma bolinha redonda, sempre no topo, mostra o que o Stark está fazendo (espera, ouvindo, pensando, falando, mudo). Um clique silencia o microfone, dois cliques abrem o Stark, arrastar muda de lugar e o botão direito abre um menu (inclui esconder). A cor (dourado ou vermelho) e o liga/desliga ficam em Configurações.
 - **Modo overlay (HUD):** Ctrl+Alt+H mostra os painéis do Stark por cima de qualquer programa; o resto da tela continua visível e clicável.
 - **App:** janela própria (pywebview), com conversa, clima, lembretes e telemetria. Dois visuais: **Núcleo** (anéis e partículas) ou **Holograma** 3D.
 - **Mudo** pelo botão do campo de texto, pelo topo, clicando no núcleo ou pelo ícone na bandeja.

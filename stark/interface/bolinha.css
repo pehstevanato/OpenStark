@@ -1,29 +1,30 @@
-/* A bolinha do canto da tela. A janela é redonda (recortada pelo Windows); aqui só se desenha o miolo. */
-:root{--vermelho:#D3242C;--ouro:#F2C661;--claro:#FFF1C9;--ciano:#CDE7F2;--fundo:#07080A;--cor:var(--ouro)}
+/* A bolinha do canto da tela. A janela é recortada em círculo pelo Windows; aqui se desenha o miolo,
+   sempre num quadrado do lado menor da janela e com medidas em %, para nunca ficar oval nem mudar de proporção. */
+:root{--base:#F2C661;--ciano:#CDE7F2;--fundo:#07080A;--lado:min(100vw,100vh)}
+body{--cor:var(--base)}  /* no body, para valer a cor escolhida abaixo */
+body[data-cor=vermelho]{--base:#FF4A4F}
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--fundo);user-select:none;cursor:pointer}
-.bola{position:fixed;inset:0;display:grid;place-items:center;border-radius:50%;overflow:hidden;
+.bola{position:fixed;left:50%;top:50%;width:var(--lado);height:var(--lado);transform:translate(-50%,-50%);border-radius:50%;overflow:hidden;
   background:radial-gradient(circle at 50% 50%,#150709 0,#0B0608 55%,#07080A 100%)}
 .bola>i{position:absolute;display:block;border-radius:50%}
-.anel{inset:7px;border:2px solid var(--cor);box-shadow:0 0 10px var(--cor),inset 0 0 8px rgba(0,0,0,.6);opacity:.85;transition:border-color .3s,box-shadow .3s}
-.nucleo{width:32px;height:32px;background:radial-gradient(circle,#fff 0,var(--ciano) 38%,var(--cor) 100%);
-  box-shadow:0 0 14px 3px var(--cor);transition:background .3s,box-shadow .3s}
-.arco{inset:13px;border:3px solid transparent;border-top-color:var(--cor);opacity:0}
-.onda{inset:20px;border:2px solid var(--cor);opacity:0}
-.risco{width:60%;height:3px;border-radius:2px;background:#8A8F97;transform:rotate(-45deg);opacity:0}
+.anel{inset:8%;border:calc(var(--lado)*.024) solid var(--cor);box-shadow:0 0 calc(var(--lado)*.11) var(--cor),inset 0 0 calc(var(--lado)*.09) rgba(0,0,0,.6);opacity:.85;transition:border-color .3s,box-shadow .3s}
+.nucleo{left:32%;top:32%;width:36%;height:36%;background:radial-gradient(circle,#fff 0,var(--ciano) 38%,var(--cor) 100%);
+  box-shadow:0 0 calc(var(--lado)*.16) calc(var(--lado)*.035) var(--cor);transition:background .3s,box-shadow .3s}
+.arco{inset:15%;border:calc(var(--lado)*.034) solid transparent;border-top-color:var(--cor);opacity:0}
+.onda{inset:23%;border:calc(var(--lado)*.024) solid var(--cor);opacity:0}
+.risco{left:20%;top:48.5%;width:60%;height:3%;border-radius:2px;background:#8A8F97;transform:rotate(-45deg);opacity:0}
 
-/* em espera: respira devagar, dourado */
+/* em espera: respira devagar, na cor escolhida */
 body[data-modo=parado] .nucleo{animation:respira 4s ease-in-out infinite}
-/* ouvindo: ciano, ondas saindo do núcleo */
+/* ouvindo: azul-gelo, ondas saindo do núcleo (a única cor que não muda, para dar para ver de relance) */
 body[data-modo=ouvindo]{--cor:#7FD7FF}
 body[data-modo=ouvindo] .onda{animation:onda 1.6s ease-out infinite}
 body[data-modo=ouvindo] .onda.atraso{animation-delay:.8s}
 body[data-modo=ouvindo] .nucleo{animation:respira 1.2s ease-in-out infinite}
 /* pensando: um arco gira em volta */
-body[data-modo=pensando]{--cor:#F2C661}
 body[data-modo=pensando] .arco{opacity:1;animation:gira 1s linear infinite}
-/* falando: vermelho do Stark, pulsa no ritmo da fala */
-body[data-modo=falando]{--cor:#FF4A4F}
+/* falando: pulsa no ritmo da fala e solta ondas */
 body[data-modo=falando] .nucleo{animation:fala .5s ease-in-out infinite}
 body[data-modo=falando] .onda{animation:onda 1s ease-out infinite}
 body[data-modo=falando] .onda.atraso{animation-delay:.5s}

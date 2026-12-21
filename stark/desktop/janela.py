@@ -14,6 +14,7 @@ TITULO = "Stark"
 TITULO_HUD = "Stark HUD"
 TITULO_BOLINHA = "Stark Bolinha"
 TAMANHO_BOLINHA = 88
+ITEM_ABRIR, ITEM_MUTAR, ITEM_CANTO, ITEM_ESCONDER = 1, 2, 3, 4
 
 TAMANHO_MINIMO = (1040, 680)
 ATALHO_HUD = "H"  # Ctrl+Alt+H liga e desliga o HUD
@@ -86,13 +87,30 @@ class Ponte:
 
 
 class PonteBolinha:
-    """O que a bolinha pode pedir: abrir a janela do Stark ou ser arrastada pela tela."""
+    """O que a bolinha pode pedir: um clique silencia o microfone, dois cliques abrem o Stark,
+    arrastar muda de lugar e o botão direito abre um menu."""
 
     def abrir(self) -> None:
         mostrar()
 
+    def mutar(self) -> None:
+        alternar_mudo()
+
     def mover(self) -> None:
         win32.mover_com_mouse(win32.achar_janela(TITULO_BOLINHA, tentativas=1))
+
+    def menu(self) -> None:
+        itens = [
+            (ITEM_ABRIR, "Abrir o Stark"),
+            (ITEM_MUTAR, "Ativar o microfone" if estado.mudo else "Silenciar o microfone"),
+            None,
+            (ITEM_CANTO, "Voltar para o canto"),
+            (ITEM_ESCONDER, "Esconder a bolinha"),
+        ]
+        acoes = {ITEM_ABRIR: mostrar, ITEM_MUTAR: alternar_mudo, ITEM_CANTO: voltar_ao_canto, ITEM_ESCONDER: esconder_bolinha}
+        acao = acoes.get(win32.menu_de_contexto(itens))
+        if acao:
+            acao()
 
 
 def _hwnd() -> int:
@@ -244,14 +262,39 @@ def _preparar_bolinha() -> None:
             time.sleep(0.1)
         time.sleep(0.3)
         win32.janela_de_fundo(hwnd)
-        win32.recortar_elipse(hwnd)
+        win32.quadrar(hwnd, TAMANHO_BOLINHA)
+        win32.recortar_circulo(hwnd)
         win32.encostar_no_canto(hwnd, win32.achar_janela(TITULO, tentativas=1))
+        print(f"[bolinha] janela pronta em {win32.retangulo(hwnd)}")
     except Exception as erro:
         print(f"[bolinha] erro ao preparar: {erro}")
 
 
+def voltar_ao_canto() -> None:
+    hwnd = win32.achar_janela(TITULO_BOLINHA, tentativas=1)
+    if hwnd:
+        win32.encostar_no_canto(hwnd, win32.achar_janela(TITULO, tentativas=1))
+
+
+def _lembrar_bolinha(ligada: bool) -> None:
+    """Guarda a escolha, para a bolinha continuar escondida (ou aparecendo) na próxima vez que o Stark abrir."""
+    from stark.nucleo.configuracoes import salvar_configuracoes
+
+    try:
+        salvar_configuracoes({"STARK_BOLINHA": "1" if ligada else "0"})
+    except (OSError, ValueError) as erro:
+        print(f"[bolinha] não consegui guardar a escolha: {erro}")
+
+
+def esconder_bolinha() -> None:
+    _lembrar_bolinha(False)
+    definir_bolinha(False)
+
+
 def alternar_bolinha() -> None:
-    definir_bolinha(bolinha is None)
+    ligar = bolinha is None
+    _lembrar_bolinha(ligar)
+    definir_bolinha(ligar)
 
 
 # --- janela principal e bandeja ----------------------------------------------------

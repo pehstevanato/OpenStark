@@ -18,6 +18,7 @@ WS_EX_APPWINDOW = 0x40000
 LWA_COLORKEY = 0x1
 LWA_ALPHA = 0x2
 SWP_NOSIZE = 0x1
+SWP_NOMOVE = 0x2
 SWP_NOZORDER = 0x4
 SWP_NOACTIVATE = 0x10
 SWP_SHOWWINDOW = 0x40
@@ -50,6 +51,18 @@ if NO_WINDOWS:
     user32.SetWindowRgn.restype = ctypes.c_int
     user32.SetWindowRgn.argtypes = [wintypes.HWND, wintypes.HRGN, wintypes.BOOL]
     user32.GetDpiForWindow.argtypes = [wintypes.HWND]
+    user32.CreateWindowExW.restype = wintypes.HWND
+    user32.CreateWindowExW.argtypes = [wintypes.DWORD, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD, ctypes.c_int,
+                                       ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.HWND, wintypes.HMENU,
+                                       wintypes.HINSTANCE, wintypes.LPVOID]
+    user32.DestroyWindow.argtypes = [wintypes.HWND]
+    user32.CreatePopupMenu.restype = wintypes.HMENU
+    user32.AppendMenuW.argtypes = [wintypes.HMENU, wintypes.UINT, ctypes.c_size_t, wintypes.LPCWSTR]
+    user32.TrackPopupMenu.restype = ctypes.c_int
+    user32.TrackPopupMenu.argtypes = [wintypes.HMENU, wintypes.UINT, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.HWND, ctypes.c_void_p]
+    user32.DestroyMenu.argtypes = [wintypes.HMENU]
+    user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+    user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
     user32.SetLayeredWindowAttributes.argtypes = [wintypes.HWND, wintypes.COLORREF, wintypes.BYTE, wintypes.DWORD]
     gdi32.CreateRectRgn.restype = wintypes.HRGN
     gdi32.CreateRectRgn.argtypes = [ctypes.c_int] * 4
@@ -199,18 +212,57 @@ def recortar(hwnd: int, retangulos: list[tuple[int, int, int, int]]) -> int:
     return recortadas
 
 
-def recortar_elipse(hwnd: int) -> int:
-    """Deixa a janela redonda (a bolinha): o que fica fora do círculo não existe, nem para o clique.
-    Vale também nas janelas de dentro, pelo mesmo motivo do recorte do HUD."""
+def recortar_circulo(hwnd: int) -> int:
+    """Deixa a janela redonda (a bolinha): um círculo do tamanho do lado menor, no meio da janela.
+    O que fica fora dele não existe, nem para o clique. Se a janela vier mais larga que alta (ou o contrário),
+    sobra um círculo e não uma elipse. Vale também nas janelas de dentro, pelo mesmo motivo do recorte do HUD."""
     esquerda, topo, direita, baixo = retangulo(hwnd)
-    user32.SetWindowRgn(hwnd, gdi32.CreateEllipticRgn(0, 0, direita - esquerda, baixo - topo), True)
+    largura, altura = direita - esquerda, baixo - topo
+    lado = min(largura, altura)
+    x0, y0 = (largura - lado) // 2, (altura - lado) // 2
+    user32.SetWindowRgn(hwnd, gdi32.CreateEllipticRgn(x0, y0, x0 + lado, y0 + lado), True)
     recortadas = 0
     for filha in filhas(hwnd):
         e, t, _, _ = retangulo(filha)
-        regiao = gdi32.CreateEllipticRgn(esquerda - e, topo - t, esquerda - e + (direita - esquerda), topo - t + (baixo - topo))
-        if user32.SetWindowRgn(filha, regiao, True):
+        dx, dy = esquerda - e + x0, topo - t + y0  # o mesmo círculo, visto da janela de dentro
+        if user32.SetWindowRgn(filha, gdi32.CreateEllipticRgn(dx, dy, dx + lado, dy + lado), True):
             recortadas += 1
     return recortadas
+
+
+def quadrar(hwnd: int, lado_dip: int) -> tuple[int, int]:
+    """Força a janela a ser um quadrado (o Windows ou o pywebview às vezes entregam outro tamanho).
+    lado_dip vem em pixels de uma tela de 96 dpi e cresce com a escala do Windows."""
+    escala = user32.GetDpiForWindow(hwnd) / 96 if hasattr(user32, "GetDpiForWindow") else 1
+    lado = round(lado_dip * escala)
+    user32.SetWindowPos(hwnd, None, 0, 0, lado, lado, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE)
+    return lado, lado
+
+
+def menu_de_contexto(itens: list[tuple[int, str] | None]) -> int:
+    """Mostra um menu do botão direito junto do mouse e devolve o número do item escolhido (0 = nenhum).
+    itens: (número, texto), ou None para uma linha separadora. Abre para cima e para a esquerda do mouse
+    (a bolinha mora no canto de baixo da tela). Usa uma janela invisível própria deste fio como dona do menu."""
+    MF_SEPARATOR, TPM_BOTTOMALIGN, TPM_RIGHTALIGN, TPM_NONOTIFY, TPM_RETURNCMD = 0x800, 0x20, 0x8, 0x80, 0x100
+    dono = user32.CreateWindowExW(0, "STATIC", "Stark menu", 0x80000000, 0, 0, 0, 0, None, None, None, None)  # WS_POPUP
+    if not dono:
+        return 0
+    menu = user32.CreatePopupMenu()
+    try:
+        for item in itens:
+            if item is None:
+                user32.AppendMenuW(menu, MF_SEPARATOR, 0, None)
+            else:
+                user32.AppendMenuW(menu, 0, item[0], item[1])
+        ponto = wintypes.POINT()
+        user32.GetCursorPos(ctypes.byref(ponto))
+        user32.SetForegroundWindow(dono)  # sem isso o menu não fecha ao clicar fora
+        escolha = user32.TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_BOTTOMALIGN | TPM_RIGHTALIGN, ponto.x, ponto.y, 0, dono, None)
+        user32.PostMessageW(dono, 0, 0, 0)  # WM_NULL: ensina o Windows a fechar o menu direito
+        return int(escolha)
+    finally:
+        user32.DestroyMenu(menu)
+        user32.DestroyWindow(dono)
 
 
 def encostar_no_canto(hwnd: int, referencia: int = 0, margem: int = 24) -> tuple[int, int]:

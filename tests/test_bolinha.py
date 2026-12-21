@@ -81,6 +81,62 @@ def test_a_bolinha_abre_a_janela_do_stark(monkeypatch):
     assert abriu == [True]
 
 
+def test_clicar_na_bolinha_alterna_o_microfone(monkeypatch):
+    chamadas = []
+    monkeypatch.setattr(janela, "alternar_mudo", lambda: chamadas.append("mudo"))
+    janela.PonteBolinha().mutar()
+    assert chamadas == ["mudo"]
+
+
+@pytest.mark.parametrize("escolha,esperado", [(janela.ITEM_ABRIR, "abrir"), (janela.ITEM_MUTAR, "mudo"), (janela.ITEM_CANTO, "canto"),
+                                              (janela.ITEM_ESCONDER, "esconder"), (0, None)])
+def test_menu_da_bolinha_faz_o_que_o_item_diz(monkeypatch, escolha, esperado):
+    feito = []
+    monkeypatch.setattr(janela, "mostrar", lambda: feito.append("abrir"))
+    monkeypatch.setattr(janela, "alternar_mudo", lambda: feito.append("mudo"))
+    monkeypatch.setattr(janela, "voltar_ao_canto", lambda: feito.append("canto"))
+    monkeypatch.setattr(janela, "esconder_bolinha", lambda: feito.append("esconder"))
+    vistos = []
+    monkeypatch.setattr(win32, "menu_de_contexto", lambda itens: vistos.append(itens) or escolha, raising=False)
+    janela.PonteBolinha().menu()
+    assert feito == ([esperado] if esperado else [])
+    textos = [i[1] for i in vistos[0] if i]
+    assert "Esconder a bolinha" in textos and "Voltar para o canto" in textos and None in vistos[0], "tem separador e os dois itens pedidos"
+
+
+def test_o_texto_do_menu_acompanha_o_estado_do_microfone(monkeypatch):
+    from stark.nucleo.estado import estado
+
+    textos = {}
+    monkeypatch.setattr(win32, "menu_de_contexto", lambda itens: textos.setdefault(estado.mudo, [i[1] for i in itens if i]) and 0, raising=False)
+    monkeypatch.setattr(estado, "mudo", False)
+    janela.PonteBolinha().menu()
+    monkeypatch.setattr(estado, "mudo", True)
+    janela.PonteBolinha().menu()
+    assert "Silenciar o microfone" in textos[False] and "Ativar o microfone" in textos[True]
+
+
+def test_esconder_pelo_menu_ou_pela_bandeja_guarda_a_escolha(webview_falso, monkeypatch, tmp_path):
+    monkeypatch.setattr(configuracoes, "ARQUIVO_CHAVES", tmp_path / "chaves.env")
+    monkeypatch.setenv("STARK_BOLINHA", "1")
+    janela.definir_bolinha(True)
+    janela.esconder_bolinha()
+    assert not janela.bolinha_ligada() and webview_falso.janelas[0].destruida
+    assert "STARK_BOLINHA=0" in (tmp_path / "chaves.env").read_text(encoding="utf-8")
+    assert os.environ["STARK_BOLINHA"] == "0", "vale na hora e na próxima vez que o Stark abrir"
+    janela.alternar_bolinha()  # pela bandeja, de novo
+    assert janela.bolinha_ligada() and os.environ["STARK_BOLINHA"] == "1"
+    assert "STARK_BOLINHA=1" in (tmp_path / "chaves.env").read_text(encoding="utf-8")
+
+
+def test_voltar_ao_canto_usa_a_janela_da_bolinha(monkeypatch):
+    movidas = []
+    monkeypatch.setattr(win32, "achar_janela", lambda titulo, tentativas=50: {janela.TITULO_BOLINHA: 777, janela.TITULO: 5}.get(titulo, 0), raising=False)
+    monkeypatch.setattr(win32, "encostar_no_canto", lambda hwnd, ref=0, margem=24: movidas.append((hwnd, ref)), raising=False)
+    janela.voltar_ao_canto()
+    assert movidas == [(777, 5)]
+
+
 def test_arrastar_a_bolinha_move_a_janela_dela(monkeypatch):
     movidas = []
     monkeypatch.setattr(win32, "achar_janela", lambda titulo, tentativas=50: 777 if titulo == janela.TITULO_BOLINHA else 0, raising=False)
@@ -109,6 +165,18 @@ def test_opcao_da_bolinha_vale_na_hora_e_so_aceita_0_ou_1():
     padrao, regra, vale_na_hora = configuracoes.CAMPOS["STARK_BOLINHA"]
     assert padrao == "1" and vale_na_hora
     assert regra.match("0") and regra.match("1") and not regra.match("2") and not regra.match("sim")
+
+
+def test_cor_da_bolinha_so_aceita_dourado_ou_vermelho_e_chega_na_pagina(monkeypatch, tmp_path):
+    padrao, regra, vale_na_hora = configuracoes.CAMPOS["STARK_COR_BOLINHA"]
+    assert padrao == "dourado" and vale_na_hora
+    assert regra.match("dourado") and regra.match("vermelho") and not regra.match("verde") and not regra.match("#fff")
+    monkeypatch.setattr(configuracoes, "ARQUIVO_CHAVES", tmp_path / "chaves.env")
+    cliente = TestClient(servidor.app)
+    assert cliente.post("/configuracoes", json={"STARK_COR_BOLINHA": "vermelho"}).status_code == 200
+    assert cliente.get("/estado").json()["cor_bolinha"] == "vermelho"
+    assert cliente.post("/configuracoes", json={"STARK_COR_BOLINHA": "verde"}).status_code == 400
+    monkeypatch.delenv("STARK_COR_BOLINHA")
 
 
 def test_salvar_a_opcao_liga_e_desliga_a_bolinha_na_hora(monkeypatch, tmp_path):
@@ -140,6 +208,7 @@ def test_a_tela_de_configuracoes_tem_a_caixa_da_bolinha():
     assert 'name="STARK_BOLINHA"' in html
     assert "form.STARK_BOLINHA.checked = c.STARK_BOLINHA" in js, "a tela precisa ler a opção"
     assert "STARK_BOLINHA: form.STARK_BOLINHA.checked" in js, "e salvar"
+    assert 'name="STARK_COR_BOLINHA"' in html and "STARK_COR_BOLINHA: form.STARK_COR_BOLINHA.value" in js
 
 
 # --- recorte redondo e canto da tela, com peças falsas ---------------------------
@@ -169,17 +238,86 @@ class FalsoUser32:
         self.posicoes.append((hwnd, ordem, x, y, w, h, marcas))
 
 
-def test_recorte_e_uma_elipse_do_tamanho_da_janela_e_vale_nas_filhas(monkeypatch):
+def test_recorte_e_um_circulo_do_tamanho_da_janela_e_vale_nas_filhas(monkeypatch):
     user, gdi = FalsoUser32(), FalsoGdi()
     monkeypatch.setattr(win32, "user32", user, raising=False)
     monkeypatch.setattr(win32, "gdi32", gdi, raising=False)
     retangulos = {10: (1000, 500, 1088, 588), 11: (1004, 504, 1084, 584)}  # a filha (WebView2) fica 4 px para dentro
     monkeypatch.setattr(win32, "retangulo", lambda hwnd: retangulos[hwnd])
     monkeypatch.setattr(win32, "filhas", lambda hwnd: [11])
-    assert win32.recortar_elipse(10) == 1
+    assert win32.recortar_circulo(10) == 1
     assert gdi.elipses[0] == (0, 0, 88, 88)
     assert gdi.elipses[1] == (-4, -4, 84, 84), "na filha, o círculo da janela de fora começa 4 px antes"
     assert [h for h, _ in user.regioes] == [10, 11]
+
+
+def test_janela_mais_larga_que_alta_ainda_vira_um_circulo_no_meio(monkeypatch):
+    """Era a bolinha oval: a janela veio com 132 x 88 e o recorte esticava para as duas medidas."""
+    user, gdi = FalsoUser32(), FalsoGdi()
+    monkeypatch.setattr(win32, "user32", user, raising=False)
+    monkeypatch.setattr(win32, "gdi32", gdi, raising=False)
+    monkeypatch.setattr(win32, "retangulo", lambda hwnd: (1000, 500, 1132, 588))
+    monkeypatch.setattr(win32, "filhas", lambda hwnd: [])
+    win32.recortar_circulo(10)
+    x0, y0, x1, y1 = gdi.elipses[0]
+    assert (x1 - x0, y1 - y0) == (88, 88) and (x0, y0) == (22, 0), "círculo de 88 centrado nos 132 de largura"
+
+
+def test_quadrar_forca_lados_iguais_com_a_escala_do_windows(monkeypatch):
+    user = FalsoUser32()
+    monkeypatch.setattr(win32, "user32", user, raising=False)
+    assert win32.quadrar(10, 88) == (132, 132)  # escala de 150%
+    _, _, _, _, w, h, marcas = user.posicoes[-1]
+    assert (w, h) == (132, 132) and marcas & win32.SWP_NOMOVE and marcas & win32.SWP_NOACTIVATE
+
+
+class FalsoMenu(FalsoUser32):
+    def __init__(self, escolha) -> None:
+        super().__init__()
+        self.escolha, self.itens, self.fechou = escolha, [], []
+
+    def CreateWindowExW(self, *a):
+        return 55
+
+    def CreatePopupMenu(self):
+        return 66
+
+    def AppendMenuW(self, menu, marcas, numero, texto):
+        self.itens.append((marcas, numero, texto))
+
+    def GetCursorPos(self, ponteiro):
+        ponteiro._obj.x, ponteiro._obj.y = 1800, 1000
+
+    def SetForegroundWindow(self, _h):
+        pass
+
+    def TrackPopupMenu(self, menu, marcas, x, y, _zero, dono, _nulo):
+        self.aberto = (marcas, x, y, dono)
+        return self.escolha
+
+    def PostMessageW(self, *a):
+        pass
+
+    def DestroyMenu(self, menu):
+        self.fechou.append("menu")
+
+    def DestroyWindow(self, hwnd):
+        self.fechou.append("janela")
+
+
+def test_menu_devolve_o_item_escolhido_e_limpa_tudo(monkeypatch):
+    falso = FalsoMenu(escolha=3)
+    monkeypatch.setattr(win32, "user32", falso, raising=False)
+    assert win32.menu_de_contexto([(1, "Abrir"), None, (3, "Esconder")]) == 3
+    assert [i[1:] for i in falso.itens] == [(1, "Abrir"), (0, None), (3, "Esconder")]
+    marcas, x, y, dono = falso.aberto
+    assert (x, y, dono) == (1800, 1000, 55) and marcas & 0x100, "pede o número do item (TPM_RETURNCMD) junto do mouse"
+    assert falso.fechou == ["menu", "janela"], "sem vazar o menu nem a janela dona"
+
+
+def test_menu_fechado_sem_escolher_devolve_zero(monkeypatch):
+    monkeypatch.setattr(win32, "user32", FalsoMenu(escolha=0), raising=False)
+    assert win32.menu_de_contexto([(1, "Abrir")]) == 0
 
 
 def test_encosta_no_canto_inferior_direito_acima_da_barra_de_tarefas(monkeypatch):
@@ -260,7 +398,7 @@ def test_sem_sinal_do_nucleo_a_bolinha_apaga(pagina):
     pg.wait_for_function("document.body.classList.contains('sem-sinal')", timeout=3000)
 
 
-def test_clique_abre_e_arrastar_move_sem_abrir(pagina):
+def test_um_clique_silencia_o_microfone(pagina):
     pg, endereco = pagina
     _com_estado(pg)
     pg.goto(f"{endereco}/bolinha.html")
@@ -268,23 +406,99 @@ def test_clique_abre_e_arrastar_move_sem_abrir(pagina):
     pg.mouse.move(44, 44)
     pg.mouse.down()
     pg.mouse.up()
-    assert pg.evaluate("window.__chamadas") == ["abrir"]
-    pg.evaluate("window.__chamadas.length = 0")
+    assert pg.evaluate("window.__chamadas") == [], "espera um pouco para ver se vem o segundo clique"
+    pg.wait_for_timeout(450)
+    assert pg.evaluate("window.__chamadas") == ["mutar"]
+
+
+def test_duplo_clique_abre_o_stark_e_nao_muta(pagina):
+    pg, endereco = pagina
+    _com_estado(pg)
+    pg.goto(f"{endereco}/bolinha.html")
+    pg.wait_for_timeout(300)
+    pg.mouse.move(44, 44)
+    pg.mouse.down()
+    pg.mouse.up()
+    pg.wait_for_timeout(80)
+    pg.mouse.down()
+    pg.mouse.up()
+    pg.wait_for_timeout(450)
+    assert pg.evaluate("window.__chamadas") == ["abrir"], "o primeiro clique não pode ter mutado"
+
+
+def test_arrastar_move_sem_mutar_nem_abrir(pagina):
+    pg, endereco = pagina
+    _com_estado(pg)
+    pg.goto(f"{endereco}/bolinha.html")
+    pg.wait_for_timeout(300)
     pg.mouse.move(44, 44)
     pg.mouse.down()
     pg.mouse.move(60, 52)
     pg.mouse.move(70, 60)
     pg.mouse.up()
-    assert pg.evaluate("window.__chamadas") == ["mover"], "arrastar chama mover uma vez e não conta como clique"
+    pg.wait_for_timeout(450)
+    assert pg.evaluate("window.__chamadas") == ["mover"]
 
 
-def test_botao_direito_nao_abre(pagina):
+def test_botao_direito_abre_o_menu_e_nao_o_do_navegador(pagina):
     pg, endereco = pagina
     _com_estado(pg)
     pg.goto(f"{endereco}/bolinha.html")
     pg.wait_for_timeout(300)
     pg.mouse.click(44, 44, button="right")
-    assert pg.evaluate("window.__chamadas") == []
+    pg.wait_for_timeout(450)
+    assert pg.evaluate("window.__chamadas") == ["menu"]
+
+
+@pytest.mark.parametrize("cor,esperado", [("vermelho", "vermelho"), ("dourado", "dourado"), ("qualquer", "dourado")])
+def test_a_cor_escolhida_chega_na_bolinha(pagina, cor, esperado):
+    pg, endereco = pagina
+    pg.route("**/estado", lambda rota: rota.fulfill(json={"modo": "parado", "mudo": False, "cor_bolinha": cor}))
+    pg.goto(f"{endereco}/bolinha.html")
+    pg.wait_for_function(f"document.body.dataset.cor === '{esperado}'", timeout=3000)
+    # a cor que aparece de verdade no anel (e não só a variável): a variável sozinha enganou uma vez
+    pg.wait_for_timeout(450)  # o anel troca de cor aos poucos (0,3 s)
+    anel = pg.evaluate("getComputedStyle(document.querySelector('.anel')).borderTopColor")
+    assert anel == ("rgb(255, 74, 79)" if esperado == "vermelho" else "rgb(242, 198, 97)")
+
+
+@pytest.mark.parametrize("modo,cor,esperado", [("ouvindo", "vermelho", "rgb(127, 215, 255)"), ("falando", "vermelho", "rgb(255, 74, 79)"),
+                                               ("pensando", "dourado", "rgb(242, 198, 97)")])
+def test_so_o_ouvindo_e_o_mudo_fogem_da_cor_escolhida(pagina, modo, cor, esperado):
+    pg, endereco = pagina
+    pg.route("**/estado", lambda rota: rota.fulfill(json={"modo": modo, "mudo": False, "cor_bolinha": cor}))
+    pg.goto(f"{endereco}/bolinha.html")
+    pg.wait_for_function(f"document.body.dataset.modo === '{modo}' && document.body.dataset.cor === '{cor}'", timeout=3000)
+    pg.wait_for_timeout(450)  # o anel troca de cor aos poucos (0,3 s)
+    assert pg.evaluate("getComputedStyle(document.querySelector('.anel')).borderTopColor") == esperado
+
+
+def test_mudo_fica_cinza_em_qualquer_cor(pagina):
+    pg, endereco = pagina
+    pg.route("**/estado", lambda rota: rota.fulfill(json={"modo": "parado", "mudo": True, "cor_bolinha": "vermelho"}))
+    pg.goto(f"{endereco}/bolinha.html")
+    pg.wait_for_function("document.body.classList.contains('mudo')", timeout=3000)
+    pg.wait_for_timeout(450)  # o anel troca de cor aos poucos (0,3 s)
+    assert pg.evaluate("getComputedStyle(document.querySelector('.anel')).borderTopColor") == "rgb(138, 143, 151)"
+
+
+@pytest.mark.parametrize("largura,altura", [(88, 88), (132, 88), (88, 132), (200, 120)])
+def test_a_bolinha_e_sempre_um_quadrado_mesmo_com_a_janela_torta(endereco, largura, altura):
+    """Era a bolinha oval: o círculo seguia o tamanho da janela, que não era quadrada."""
+    with playwright.sync_playwright() as p:
+        try:
+            navegador = p.chromium.launch()
+        except Exception:
+            chrome = shutil.which("google-chrome") or shutil.which("chromium")
+            if not chrome:
+                pytest.skip("sem navegador para testar")
+            navegador = p.chromium.launch(executable_path=chrome, args=["--no-sandbox"])
+        pg = navegador.new_page(viewport={"width": largura, "height": altura})
+        pg.goto(f"{endereco}/bolinha.html")
+        caixa = pg.evaluate("(() => { const r = document.querySelector('.bola').getBoundingClientRect(); return [r.width, r.height, r.left + r.width / 2, r.top + r.height / 2]; })()")
+        navegador.close()
+    assert abs(caixa[0] - caixa[1]) < 0.5 and abs(caixa[0] - min(largura, altura)) < 0.5, caixa
+    assert abs(caixa[2] - largura / 2) < 0.5 and abs(caixa[3] - altura / 2) < 0.5, "e no meio"
 
 
 # --- a janela redonda de verdade (Windows) -----------------------------------------
@@ -299,7 +513,8 @@ def test_janela_redonda_de_verdade_fica_no_canto_e_o_clique_nos_cantos_passa():
 
     hwnd = criar_janela("Stark Teste Bolinha", x=100, y=100, w=88, h=88)
     try:
-        win32.recortar_elipse(hwnd)
+        win32.quadrar(hwnd, 88)
+        win32.recortar_circulo(hwnd)
         x, y = win32.encostar_no_canto(hwnd, 0, margem=24)
         time.sleep(0.2)
         esq, topo, dir_, baixo = win32.retangulo(hwnd)
@@ -312,5 +527,24 @@ def test_janela_redonda_de_verdade_fica_no_canto_e_o_clique_nos_cantos_passa():
         gdi32.PtInRegion.argtypes = [wintypes.HRGN, ctypes.c_int, ctypes.c_int]
         assert gdi32.PtInRegion(regiao, 44, 44), "o centro é da bolinha"
         assert not gdi32.PtInRegion(regiao, 2, 2), "o canto não é"
+        lado = win32.retangulo(hwnd)[2] - win32.retangulo(hwnd)[0]
+        assert lado == win32.retangulo(hwnd)[3] - win32.retangulo(hwnd)[1], "a janela tem que ser quadrada, senão a bolinha fica oval"
     finally:
         ctypes.windll.user32.DestroyWindow(wintypes.HWND(hwnd))
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="só no Windows")
+def test_menu_de_verdade_abre_e_fecha_com_esc():
+    """Abre o menu do Windows e aperta Esc: tem que voltar 0 (nenhum item) e não ficar preso."""
+    import ctypes
+
+    resultado = []
+    fio = threading.Thread(target=lambda: resultado.append(win32.menu_de_contexto([(1, "Um"), None, (2, "Dois")])), daemon=True)
+    fio.start()
+    time.sleep(0.6)
+    for acao in (0, 2):  # Esc para baixo e para cima
+        ctypes.windll.user32.keybd_event(0x1B, 0, acao, 0)
+        time.sleep(0.05)
+    fio.join(timeout=3)
+    assert not fio.is_alive(), "o menu ficou preso"
+    assert resultado == [0]

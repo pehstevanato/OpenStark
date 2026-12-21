@@ -87,6 +87,7 @@ def ver_estado() -> dict:
         "latencia": estado.latencia,
         "modelo": cerebro.modelo or modelo_atual(),
         "ferramentas": len(REGISTRO),
+        "cor_bolinha": os.environ.get("STARK_COR_BOLINHA", "dourado"),
     }
 
 
