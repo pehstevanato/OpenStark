@@ -6,6 +6,7 @@ __pycache__/
 # Testes
 .pytest_cache/
 testes-resultado.txt
+configurar-memoria-log.txt
 
 # Chaves e segredos (as chaves do Stark ficam em ~/.stark, fora do repositório)
 .env
