@@ -41,6 +41,10 @@ NVIDIA_API_KEY=
 # Resumo da manhã ao abrir o Stark (5h às 12h, uma vez por dia). 0 desliga.
 # STARK_RESUMO_MANHA=1
 
+# Memória dividida com o Claude: quem preenche é o "Configurar memoria.cmd"
+# STARK_MEMORIA_URL=
+# STARK_MEMORIA_SENHA=
+
 # Voz (veja as opções com: uv run python -m stark.fala.voz --listar)
 # STARK_VOZ=pt-BR-AntonioNeural
 # STARK_TOM=+0Hz
