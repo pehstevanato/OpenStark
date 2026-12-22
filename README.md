@@ -15,6 +15,9 @@ Projeto pessoal, não comercial, inspirado na arquitetura do [Open Ultron](https
 - **Gmail:** lê e-mails e cria rascunhos. Nunca envia nada sozinho.
 - **Controle do PC:** travar a tela, brilho, desligar/reiniciar/suspender e fechar programas (sempre pergunta antes).
 - **Memória:** lembra o que você conta sobre você entre conversas ("lembra que eu torço para o Corinthians").
+- **Continua a conversa:** ao fechar e abrir, ele retoma o papo de onde parou e sabe procurar conversas de outros dias. Fica tudo em `~/.stark/conversas.jsonl`, no seu PC; apagar um chat apaga de lá também.
+- **Chats separados:** botões "Chats" e "Novo chat" acima da conversa, ou por voz ("abre um chat novo sobre viagem", "volta pro chat da viagem"). Cada um tem o próprio assunto; o que ele sabe sobre você vale em todos.
+- **Memória dividida com o Claude (opcional):** o que um aprende o outro fica sabendo. Veja [Memória com o Claude](#memória-com-o-claude).
 - **Resumo da manhã:** na primeira abertura do dia, de manhã, dá bom dia com clima, agenda, lembretes e e-mails.
 - **Bolinha no canto da tela:** uma bolinha redonda, sempre no topo, mostra o que o Stark está fazendo (espera, ouvindo você falar, pensando, falando, mudo). Um clique silencia o microfone, dois cliques abrem o Stark, arrastar muda de lugar e o botão direito abre um menu (inclui esconder). A cor (misto, dourado ou vermelho) e o liga/desliga ficam em Configurações.
 - **Modo overlay (HUD):** Ctrl+Alt+H mostra os painéis do Stark por cima de qualquer programa; o resto da tela continua visível e clicável.
@@ -68,8 +71,18 @@ Pela engrenagem no app ou no `~/.stark/chaves.env` (fora do repositório):
 | `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` | Gmail, com uma [senha de app](https://myaccount.google.com/apppasswords) (não a sua senha) |
 | `GOOGLE_CALENDAR_ICS` | Endereço secreto iCal da agenda (Configurações da agenda no Google Agenda) |
 | `STARK_RESUMO_MANHA` | `0` desliga o resumo da manhã |
+| `STARK_MEMORIA_URL`, `STARK_MEMORIA_SENHA` | Memória central; o `Configurar memoria.cmd` preenche |
 
 O que acontece fica em `~/.stark/stark.log`.
+
+## Memória com o Claude
+
+Uma memória central na sua conta gratuita da Cloudflare, que o Stark e o Claude leem e gravam. Rode `Configurar memoria.cmd`: ele abre a página do token, cria o banco e o servidor e mostra o endereço e a chave para colar no Claude (Configurações > Conectores > Adicionar conector personalizado, com a forma de entrar "API key").
+
+- O Stark sincroniza a cada minuto e guarda uma cópia no PC, então funciona sem internet.
+- Só os **fatos** vão para lá. As conversas inteiras ficam no PC.
+- A memória interna do Claude continua separada: ele usa a central quando acha que deve ou quando você pede.
+- A chave dá acesso a todas as suas memórias. Ela fica no `chaves.env`, nunca no repositório.
 
 ## Escolher a voz
 
@@ -89,16 +102,17 @@ Rode `Comparar vozes.cmd`: ele gera as mesmas cinco frases em cada voz (Edge, Pi
 | `stark/cerebro.py` | Personalidade e conversa com o modelo |
 | `stark/servidor.py` | API local que a tela usa |
 | `stark/conversa.py` | Chat pelo terminal, para testar sem a janela |
-| `stark/nucleo/` | `config` e `configuracoes` (chaves e opções), `estado` (estado ao vivo), `instancia` (só um Stark por vez), `uso` (energia da IA) |
+| `stark/nucleo/` | `config` e `configuracoes` (chaves e opções), `estado` (estado ao vivo), `instancia` (só um Stark por vez), `diario` (conversas e chats guardados), `uso` (energia da IA) |
 | `stark/fala/` | `ouvido` (microfone), `voz` (escolhe o motor, fala em streaming e interrompe), `motores/` (um arquivo por voz: `edge`, `piper`, `xtts`, `fish`), `assistente` ("Stark" → pedido → resposta) e `comparar_vozes` (`Comparar vozes.cmd`) |
-| `stark/ferramentas/` | `base` (registro das ferramentas, clima, web), `agenda`, `gmail`, `controle_pc`, `lembretes`, `memoria` e `resumo` |
+| `stark/ferramentas/` | `base` (registro das ferramentas, clima, web), `agenda`, `gmail`, `controle_pc`, `lembretes`, `memoria`, `conversas` (procura em conversas antigas e troca de chat) e `resumo` |
+| `stark/nuvem/` | Memória central: `memoria_worker.js` (servidor na Cloudflare), `esquema.sql` e `instalar` (`Configurar memoria.cmd`) |
 | `stark/desktop/` | `janela` (janela do app, bolinha e bandeja), `win32` (mover e redimensionar a janela, recorte redondo da bolinha, modo overlay/HUD) e `inicializacao` (iniciar com o Windows) |
 | `stark/interface/` | A tela (HTML, CSS, JS); `cena.js` é o Núcleo e `holograma/` o 3D |
 | `stark/interface/vendor/` | three.js, fontes e o modelo 3D, guardados aqui para a tela funcionar sem internet |
 | `stark/recursos/` | Ícone do app |
 | `tests/` | Testes automáticos |
 | `licencas/`, `NOTICE` | Créditos e licença do que foi adaptado do Open Ultron |
-| `*.cmd` | Atalhos de duplo clique: iniciar, testar e comparar vozes |
+| `*.cmd` | Atalhos de duplo clique: iniciar, testar, comparar vozes e configurar a memória central |
 
 Para criar uma ferramenta nova, basta escrever uma função com `@ferramenta(...)` em `stark/ferramentas/` (um arquivo novo ou o `base.py`).
 
@@ -117,6 +131,8 @@ uv run pytest -v
 | `tests/test_servidor.py` | Rotas que a janela e o HUD consultam |
 | `tests/test_ferramentas.py` | Registro das ferramentas, chuva por hora, confirmações de segurança |
 | `tests/test_memoria_agenda_gmail.py` | Memória, agenda (ICS) e Gmail com um servidor falso (nada é enviado) |
+| `tests/test_continuidade.py` | Continuar a conversa ao reabrir, chats separados e procurar conversas antigas |
+| `tests/test_memoria_central.py` | Sincronização com a memória central e o instalador, com servidores falsos |
 | `tests/test_hud_pagina.py` | A página do HUD num navegador de verdade (precisa do Playwright; sem ele, é pulado) |
 | `tests/test_bolinha.py` | A bolinha: janela redonda, canto da tela, opção nas configurações e a página num navegador (precisa do Playwright; sem ele, essa parte é pulada) |
 | `tests/test_windows.py` | Só no Windows: mover, esticar e recortar janelas, e o HUD inteiro abrindo de verdade |

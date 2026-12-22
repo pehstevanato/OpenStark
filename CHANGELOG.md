@@ -2,6 +2,10 @@
 
 ## Próxima versão
 
+- **Continua a conversa:** ao fechar e abrir, o Stark lembra do que vocês falaram, mostra as últimas mensagens e sabe procurar conversas de outros dias.
+- **Chats separados:** crie um chat novo para outro assunto, volte para os antigos, renomeie e apague, pela tela ou por voz. O que ele sabe sobre você vale em todos. "Apagar conversa" virou "Apagar este chat" e apaga de vez só o chat aberto.
+- **Memória dividida com o Claude (opcional):** `Configurar memoria.cmd` cria uma memória central na sua conta gratuita da Cloudflare; o que um aprende o outro fica sabendo.
+- **Memória maior:** até 150 lembranças vão em cada conversa (antes 40), e dá para procurar nelas.
 - **Bolinha no canto da tela:** uma bolinha redonda, sempre no topo, no canto inferior direito, que muda conforme o Stark: espera (cor escolhida, respirando), ouve você falar (azul), pensa (arco girando), fala (pulsando), voz desligada (apagada) ou microfone no mudo (cinza). **Um clique** silencia ou volta o microfone, **dois cliques** abrem o Stark, **arrastar** muda de lugar e o **botão direito** abre um menu (abrir, silenciar, voltar para o canto, esconder). A cor é à escolha em Configurações: **misto** (padrão: dourado na espera, vermelho quando pensa e fala), só dourado ou só vermelho. Não aparece na barra de tarefas, nasce junto com o Stark (também no início com o Windows) e liga/desliga em Configurações ou no menu da bandeja; esconder pelo menu guarda a escolha.
 
 ## v0.3.0 — 2026-12-21
