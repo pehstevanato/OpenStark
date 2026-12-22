@@ -79,6 +79,11 @@
       <div class="onda" id="onda" aria-hidden="true"></div>
       <p class="dica mono" id="dica" aria-live="polite"></p>
 
+      <div class="barra-chats mono">
+        <button type="button" id="btn-chats" aria-expanded="false" aria-controls="gaveta"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>CHATS</button>
+        <span class="titulo-chat" id="titulo-chat"></span>
+        <button type="button" id="btn-novo-chat"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>NOVO CHAT</button>
+      </div>
       <section class="conversa" id="conversa" aria-label="Conversa" aria-live="polite">
         <p class="vazio mono" id="vazio">Diga “Stark” ou digite um comando abaixo.</p>
       </section>
@@ -93,6 +98,12 @@
         <button type="submit" class="btn-enviar" aria-label="Enviar"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
       </form>
     </main>
+
+    <nav class="gaveta hud" id="gaveta" aria-label="Chats" hidden>
+      <h2 class="mono"><span>CHATS</span><button type="button" class="icone" id="btn-fechar-chats" aria-label="Fechar a lista de chats"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></h2>
+      <p class="aviso-chats mono" id="aviso-chats" role="status"></p>
+      <ul id="lista-chats"></ul>
+    </nav>
 
     <aside class="lateral">
       <section class="hud cartao">
@@ -143,7 +154,7 @@
       <label class="linha"><input type="checkbox" name="STARK_VOZ_ATIVA"> Voz ligada <small>(vale ao reiniciar)</small></label>
       <p class="aviso mono" id="config-aviso"></p>
       <div class="acoes">
-        <button type="button" id="config-esquecer" class="secundario">Apagar conversa</button>
+        <button type="button" id="config-esquecer" class="secundario">Apagar este chat</button>
         <span></span>
         <button value="cancelar" class="secundario">Cancelar</button>
         <button type="button" id="config-salvar" class="primario">Salvar</button>

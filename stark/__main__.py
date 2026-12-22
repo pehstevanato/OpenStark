@@ -92,6 +92,10 @@ def main() -> None:
     from stark.ferramentas.lembretes import obter_agenda
     from stark.servidor import app, cerebro
 
+    cerebro.retomar()  # continua a conversa da última vez
+    from stark.ferramentas.memoria import iniciar_sincronizacao
+
+    iniciar_sincronizacao()  # memória dividida com o Claude (só se estiver configurada)
     obter_agenda().iniciar()  # vigia os lembretes em segundo plano
     threading.Thread(target=cerebro.escolher_modelo, name="stark-modelos", daemon=True).start()
 

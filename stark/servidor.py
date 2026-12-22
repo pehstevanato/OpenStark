@@ -7,13 +7,15 @@ import time
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from stark import __version__
 from stark.fala import voz
-from stark.cerebro import Cerebro
+from stark.cerebro import Cerebro, Ocupado
+from stark.nucleo import diario
 from stark.nucleo.config import modelo_atual
 from stark.nucleo.configuracoes import ler_configuracoes, salvar_configuracoes
 from stark.nucleo.estado import estado
@@ -62,9 +64,57 @@ def conversar(pergunta: Pergunta) -> Resposta:
     return Resposta(resposta=texto)
 
 
+@app.exception_handler(Ocupado)
+def ocupado(_: Request, erro: Ocupado) -> JSONResponse:
+    return JSONResponse(status_code=409, content={"detail": str(erro)})
+
+
+class Nome(BaseModel):
+    titulo: str
+
+
+def _existe(chat: str) -> str:
+    if not any(c["id"] == chat for c in diario.listar_chats()):
+        raise HTTPException(status_code=404, detail="Esse chat não existe mais.")
+    return chat
+
+
+@app.get("/chats")
+def chats() -> dict:
+    """Os chats guardados, do usado por último para o mais parado."""
+    return {"atual": cerebro.chat, "chats": diario.listar_chats()}
+
+
+@app.post("/chats")
+def novo_chat() -> dict:
+    cerebro.novo_chat()
+    return {"atual": cerebro.chat}
+
+
+@app.post("/chats/{chat}/abrir")
+def abrir_chat(chat: str) -> dict:
+    cerebro.abrir_chat(_existe(chat))
+    return {"atual": cerebro.chat}
+
+
+@app.patch("/chats/{chat}")
+def renomear_chat(chat: str, nome: Nome) -> dict:
+    if not nome.titulo.strip():
+        raise HTTPException(status_code=400, detail="O nome não pode ficar vazio.")
+    diario.nomear(_existe(chat), nome.titulo)
+    estado.versao_conversa += 1
+    return {"status": "salvo"}
+
+
+@app.delete("/chats/{chat}")
+def apagar_chat(chat: str) -> dict:
+    cerebro.apagar_chat(_existe(chat))
+    return {"atual": cerebro.chat}
+
+
 @app.post("/esquecer")
 def esquecer() -> dict:
-    """Apaga o histórico da conversa atual."""
+    """Apaga o chat atual."""
     cerebro.esquecer()
     return {"status": "histórico apagado"}
 

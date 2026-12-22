@@ -206,3 +206,29 @@ body[data-janela=maximizada] .icone .ic-restaurar,body[data-janela=tela_cheia] .
 .btn-parar{display:none;border:1px solid var(--vermelho);color:#F08A80;animation:pisca-parar 1.2s ease-in-out infinite}
 .btn-parar.visivel{display:flex}
 @keyframes pisca-parar{50%{background:rgba(179,38,30,.25)}}
+
+/* chats */
+.barra-chats{flex-shrink:0;display:flex;align-items:center;gap:12px;margin-top:12px;font-size:11px}
+.barra-chats button{height:32px;display:flex;align-items:center;gap:8px;padding:0 12px;border:1px solid var(--linha);background:transparent;color:var(--medio);letter-spacing:1px;white-space:nowrap}
+.barra-chats button:hover,.barra-chats button[aria-expanded=true]{border-color:var(--ouro);color:var(--ouro)}
+.barra-chats svg{width:14px;height:14px}
+.titulo-chat{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;color:var(--fraco)}
+.barra-chats + .conversa{margin-top:12px}
+.gaveta{position:absolute;top:12px;bottom:12px;left:12px;width:min(330px,calc(100% - 24px));display:flex;flex-direction:column;padding:14px;background:rgba(12,13,16,.97);z-index:3}
+.gaveta[hidden]{display:none}
+.gaveta h2{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;font-size:11px;font-weight:400;letter-spacing:1px;color:var(--medio)}
+.gaveta ul{flex:1;min-height:0;overflow:auto;list-style:none;margin:0;padding:0;scrollbar-width:thin;scrollbar-color:#4A3A1C transparent}
+.gaveta li{display:flex;align-items:center;border-left:2px solid transparent}
+.gaveta li.vazio{padding:12px 0}
+.gaveta li:hover{background:rgba(255,255,255,.04)}
+.gaveta li.aberto{border-left-color:var(--vermelho);background:rgba(179,38,30,.12)}
+.gaveta .abrir{flex:1;min-width:0;padding:10px;border:0;background:transparent;color:var(--texto);text-align:left}
+.gaveta .nome{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.gaveta small{font-size:10px;color:var(--fraco)}
+.gaveta li .icone{flex-shrink:0;width:32px;opacity:.55}
+.gaveta li .icone:hover,.gaveta li .icone:focus-visible{opacity:1}
+.gaveta li .icone svg{width:15px;height:15px}
+.gaveta li .icone.confirmar{width:auto;padding:0 8px;opacity:1;color:#F08A80;font:10px 'JetBrains Mono',ui-monospace,monospace}
+.gaveta input{flex:1;min-width:0;height:40px;margin:4px 0;padding:0 10px;border:1px solid var(--ouro);background:transparent;color:var(--texto);font:13px Inter,sans-serif;outline:none}
+.aviso-chats{margin:0;font-size:11px;color:#F08A80}
+.aviso-chats:not(:empty){margin-bottom:8px}

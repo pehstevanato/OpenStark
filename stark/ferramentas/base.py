@@ -323,6 +323,7 @@ def pesquisar_na_web(consulta: str, noticias: bool = False) -> str:
 # Ferramentas que ficam em outros arquivos (registram-se ao serem importadas)
 from stark.ferramentas import agenda  # noqa: E402,F401
 from stark.ferramentas import controle_pc  # noqa: E402,F401
+from stark.ferramentas import conversas  # noqa: E402,F401
 from stark.ferramentas import gmail  # noqa: E402,F401
 from stark.ferramentas import memoria  # noqa: E402,F401
 from stark.ferramentas import resumo  # noqa: E402,F401
