@@ -64,8 +64,14 @@ const PALETAS = {
   // branco com rosa
   rubro: { fundo: ['#2a1019', '#130a0f', '#0A0709'], deep: '#5E1030', bright: '#C92F66', crimson: '#8A1B45',
     white: '#FFFFFF', amber: '#F39ABA', orange: '#D8447A', gold: '#FBD3E0' },
+  // droides: duas cores, uma em cada metade (deep2 e bright2 são as da direita)
+  bolsodroid: { fundo: ['#12250f', '#0a130a', '#060907'], deep: '#0B5226', bright: '#1FB052', crimson: '#116B34',
+    white: '#FFFCE0', amber: '#FFD21F', orange: '#A8B81F', gold: '#FFE45C', deep2: '#5C4300', bright2: '#C4920A' },
+  luladroid: { fundo: ['#260d10', '#130a0c', '#08080A'], deep: '#6E0A12', bright: '#DB1F2A', crimson: '#8E1019',
+    white: '#FFFFFF', amber: '#E8958F', orange: '#E04A42', gold: '#E4E8EC', deep2: '#30353B', bright2: '#737B84' },
 };
-const { fundo: FUNDO, ...CORES } = PALETAS[new URLSearchParams(location.search).get('versao')] || PALETAS.stark;
+const PALETA = PALETAS[new URLSearchParams(location.search).get('versao')] || PALETAS.stark;
+const { fundo: FUNDO, ...CORES } = { deep2: PALETA.deep, bright2: PALETA.bright, ...PALETA };   // sem segunda cor, os dois lados são iguais
 const C = Object.fromEntries(Object.entries(CORES).map(([nome, cor]) => [nome, new THREE.Color(cor)]));
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -99,6 +105,7 @@ const U = {
   uPx: { value: 1 },
   uCoreRest: { value: new THREE.Vector3(0, -0.12, 0.84) },
   uCore: { value: 0.5 },
+  cDeep2: { value: C.deep2 }, cBright2: { value: C.bright2 },
   hc0: { value: C.white }, hc1: { value: C.amber }, hc2: { value: C.orange }, hc3: { value: C.deep },
 };
 
@@ -120,6 +127,8 @@ uniform float uPx;
 uniform vec3 uCoreRest;
 uniform float uCore;
 uniform vec3 hc0, hc1, hc2, hc3;
+uniform vec3 cDeep2, cBright2;
+float direita(vec3 p) { return smoothstep(-0.012, 0.012, p.x); }      // 0 numa metade do corpo, 1 na outra
 // how much of the head's rotation a point takes: all of it above the jaw, none on the chest, a blend on the neck
 float headW(float y) { return smoothstep(-1.4, -0.75, y); }
 vec3 deform(vec3 p) {
@@ -259,7 +268,7 @@ void main() {
   float facing = abs(dot(normalize(vN), normalize(vV)));
   float h = coreHeat(vRest);
   vec3 c = heatRamp(h) * h * 0.3;
-  c += hc3 * 0.045 * smoothstep(0.15, 0.9, facing) * smoothstep(-3.9, -1.0, vRest.y);
+  c += mix(hc3, cDeep2, direita(vRest)) * 0.045 * smoothstep(0.15, 0.9, facing) * smoothstep(-3.9, -1.0, vRest.y);
   gl_FragColor = vec4(c, 1.0);
 }`,
   transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthFunc: THREE.LessEqualDepth, side: THREE.DoubleSide,
@@ -290,7 +299,8 @@ void main() {
   float facing = abs(dot(n, normalize(-mv.xyz)));
   float rim = pow(1.0 - facing, 2.0);                               // Fresnel: beads brighten toward the silhouette...
   float edge = smoothstep(0.0, 0.16, facing);                       // ...and only the last sliver melts away
-  vec3 col = mix(cDeep, cBright, 0.4 + 0.6 * rim);
+  float dir = direita(p);
+  vec3 col = mix(mix(cDeep, cDeep2, dir), mix(cBright, cBright2, dir), 0.4 + 0.6 * rim);
   float h = coreHeat(p);
   col = mix(col, heatRamp(h), clamp(h * 1.5, 0.0, 1.0));
   float rb = 1.0 + uRippleBright * pow(max(0.0, sin(dc * 10.0 - uRipplePhase)), 6.0) * exp(-dc * 1.2) * faceZone;
@@ -454,8 +464,9 @@ const partMat = new THREE.ShaderMaterial({
   vertexShader: GLSL_BODY + /* glsl */`
 uniform float uEnergy;
 attribute vec3 aNormal; attribute vec4 aSeed;
-varying float vA; varying float vGold;
+varying float vA; varying float vGold; varying float vDir;
 void main() {
+  vDir = direita(position);
   float life = fract(uTime * (0.05 + aSeed.y * 0.12) * (1.0 + uEnergy * 0.7) + aSeed.x);
   vec3 drift = aNormal * (0.01 + life * aSeed.z) + vec3(0.0, life * aSeed.z * 0.45, 0.0);
   drift += 0.05 * life * vec3(sin(uTime * 0.7 + aSeed.x * 40.0), cos(uTime * 0.5 + aSeed.y * 31.0), sin(uTime * 0.6 + aSeed.z * 17.0));
@@ -468,12 +479,12 @@ void main() {
   gl_Position = projectionMatrix * mv;
 }`,
   fragmentShader: /* glsl */`
-uniform vec3 cRed, cGold;
-varying float vA; varying float vGold;
+uniform vec3 cRed, cGold, cBright2;
+varying float vA; varying float vGold; varying float vDir;
 void main() {
   float d = length(gl_PointCoord - 0.5);
   float a = 1.0 - smoothstep(0.0, 0.5, d);
-  gl_FragColor = vec4(mix(cRed, cGold, vGold) * a * a * vA * 0.9, 1.0);
+  gl_FragColor = vec4(mix(mix(cRed, cBright2, vDir), cGold, vGold) * a * a * vA * 0.9, 1.0);
 }`,
   transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
 });
@@ -795,8 +806,9 @@ const mtnMat = new THREE.ShaderMaterial({
   vertexShader: DOF + /* glsl */`
 uniform float uTime, uPx;
 attribute float aB; attribute float aSeed;
-varying float vB; varying float vG;
+varying float vB; varying float vG; varying float vDir;
 void main() {
+  vDir = step(0.0, position.x);
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   float depth = -mv.z, c = coc(depth);
   gl_PointSize = uPx * (0.38 + aSeed * 0.45) * (11.0 / depth) * (1.0 + 0.6 * c) * (1.0 + 1.6 * step(0.99, aSeed));
@@ -805,11 +817,11 @@ void main() {
   gl_Position = projectionMatrix * mv;
 }`,
   fragmentShader: /* glsl */`
-uniform vec3 cDeep, cBright, cGold;
-varying float vB; varying float vG;
+uniform vec3 cDeep, cBright, cDeep2, cBright2, cGold;
+varying float vB; varying float vG; varying float vDir;
 void main() {
   float a = 1.0 - smoothstep(0.1, 0.5, length(gl_PointCoord - 0.5));
-  vec3 col = mix(cDeep, cBright, clamp(vB * 1.3, 0.0, 1.0));
+  vec3 col = mix(mix(cDeep, cDeep2, vDir), mix(cBright, cBright2, vDir), clamp(vB * 1.3, 0.0, 1.0));
   col = mix(col, cGold, vG);
   gl_FragColor = vec4(col * a * vB * 0.85, 1.0);
 }`,
@@ -836,13 +848,13 @@ void main() { gl_FragColor = vec4(mix(cAmber, cHot, clamp(vI - 0.5, 0.0, 1.0)) *
 });
 
 const edgeMat = new THREE.ShaderMaterial({
-  uniforms: { ...DOFU, cDeep: { value: C.deep }, cBright: { value: C.bright } },
+  uniforms: { ...DOFU, cDeep: { value: C.deep }, cBright: { value: C.bright }, cDeep2: U.cDeep2, cBright2: U.cBright2 },
   vertexShader: DOF + /* glsl */`
-attribute float aB; varying float vB;
-void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vB = aB * haze(-mv.z) / (1.0 + coc(-mv.z)) * (0.15 + 0.85 * smoothstep(7.0, 13.0, -mv.z)); gl_Position = projectionMatrix * mv; }`,
+attribute float aB; varying float vB; varying float vDir;
+void main() { vDir = step(0.0, position.x); vec4 mv = modelViewMatrix * vec4(position, 1.0); vB = aB * haze(-mv.z) / (1.0 + coc(-mv.z)) * (0.15 + 0.85 * smoothstep(7.0, 13.0, -mv.z)); gl_Position = projectionMatrix * mv; }`,
   fragmentShader: /* glsl */`
-uniform vec3 cDeep, cBright; varying float vB;
-void main() { gl_FragColor = vec4(mix(cDeep, cBright, clamp(vB * 1.4, 0.0, 1.0)) * vB * 0.3, 1.0); }`,
+uniform vec3 cDeep, cBright, cDeep2, cBright2; varying float vB; varying float vDir;
+void main() { gl_FragColor = vec4(mix(mix(cDeep, cDeep2, vDir), mix(cBright, cBright2, vDir), clamp(vB * 1.4, 0.0, 1.0)) * vB * 0.3, 1.0); }`,
   transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
 });
 

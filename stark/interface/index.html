@@ -29,7 +29,7 @@
     </button>
     <span class="relogio mono" id="relogio">--:--:--</span>
     <div class="botoes">
-      <button class="icone" id="btn-versao" aria-label="Trocar de versão" title="Trocar de versão"><svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></button>
+      <button class="icone" id="btn-versao" aria-label="Trocar de versão" title="Trocar de versão" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></button>
       <button class="icone" id="btn-visual" aria-label="Trocar visual: núcleo ou holograma" title="Núcleo / Holograma"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button>
       <button class="icone" id="btn-config" aria-label="Configurações"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
       <button class="icone" id="btn-hud" aria-label="Modo overlay" title="Modo overlay (Ctrl+Alt+H)"><svg viewBox="0 0 24 24"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4"/><circle cx="12" cy="12" r="3"/><path d="M12 6v2M12 16v2M6 12h2M16 12h2"/></svg></button>
@@ -38,6 +38,8 @@
       <button class="icone" id="btn-fechar" aria-label="Fechar para a bandeja"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
   </header>
+
+  <div id="menu-versao" role="menu" aria-label="Versões" hidden></div>
 
   <div class="corpo">
     <main class="principal">

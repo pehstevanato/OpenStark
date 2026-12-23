@@ -85,6 +85,7 @@ function aplicarVersao(nova, novoNome) {
   versaoConversa = -1;  // redesenha a conversa com o nome novo
   if (!mudou) return;
   window.Holograma.versao = versao;
+  window.Energia.versao = versao;
   aplicarVisual(visual);
   carregarImagem();
   atualizarTelemetria();
@@ -109,10 +110,31 @@ async function trocarVersao(id) {
   }
 }
 
-async function proximaVersao() {
+// Escolher pelo nome, em vez de passar por todas: cada troca abre um chat novo e muda a voz.
+function fecharMenuDeVersoes() {
+  $('menu-versao').hidden = true;
+  $('btn-versao').setAttribute('aria-expanded', 'false');
+}
+
+async function abrirMenuDeVersoes() {
   const { atual, versoes } = await api('/versoes');
-  const i = versoes.findIndex((v) => v.id === atual);
-  await trocarVersao(versoes[(i + 1) % versoes.length].id);
+  $('menu-versao').replaceChildren(...versoes.map((opcao) => {
+    const botao = document.createElement('button');
+    botao.type = 'button';
+    botao.setAttribute('role', 'menuitemradio');
+    botao.setAttribute('aria-checked', opcao.id === atual);
+    botao.textContent = opcao.nome;
+    botao.addEventListener('click', async () => {
+      fecharMenuDeVersoes();
+      try { await trocarVersao(opcao.id); } catch (erro) { avisarNosChats(erro.message); }
+    });
+    return botao;
+  }));
+  const canto = $('btn-versao').getBoundingClientRect();
+  $('menu-versao').style.top = `${canto.bottom + 6}px`;
+  $('menu-versao').style.right = `${innerWidth - canto.right}px`;
+  $('menu-versao').hidden = false;
+  $('btn-versao').setAttribute('aria-expanded', 'true');
 }
 
 async function batizar(novo) {
@@ -133,8 +155,11 @@ function prepararVersoes() {
     try { await acao(); } catch (erro) { $('config-aviso').textContent = erro.message; }
   };
   $('btn-versao').addEventListener('click', async () => {
-    try { await proximaVersao(); } catch (erro) { avisarNosChats(erro.message); }
+    if (!$('menu-versao').hidden) { fecharMenuDeVersoes(); return; }
+    try { await abrirMenuDeVersoes(); } catch (erro) { avisarNosChats(erro.message); }
   });
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#menu-versao, #btn-versao')) fecharMenuDeVersoes(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharMenuDeVersoes(); });
   $('voz-padrao').addEventListener('click', avisar(async () => {
     await api('/versoes/voz', { method: 'POST' });
     await preencherConfig();

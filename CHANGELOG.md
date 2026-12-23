@@ -8,6 +8,8 @@
 - **Separa voz de barulho:** quem decide se alguém falou é um detector de voz, não mais só o volume.
 - **Interromper só falando:** fale por cima e ele se cala na hora, escuta e atende a correção, sem precisar do nome. Se foi só um "aham" ou barulho, continua de onde parou. Use fone de ouvido.
 - **Versões:** o botão de setas no topo (ou Configurações) troca entre o Stark e a nova versão Rubro, em rosa e branco. Cada uma tem visual, jeito de falar, nome e voz próprios. A voz escolhida numa versão não mexe na outra, e "Voltar à voz padrão" desfaz a troca. O nome é seu: é por ele que ela atende.
+- **BolsoDroid e LulaDroid:** duas paródias de robô, no mesmo busto de luz das outras versões, com as cores ao meio (verde e amarelo; vermelho e cinza) e símbolo, bolinha e jeito de falar próprios. O botão de setas agora abre a lista de versões para escolher pelo nome.
+- **Cada personagem sabe quem é:** Stark, Rubro, BolsoDroid e LulaDroid são personagens separados. Nenhum se apresenta mais como o Stark por causa do que está na memória. Cada um também tem o próprio vocabulário, com gírias, bordões e jeito de montar a frase.
 - **Chat novo ao trocar de versão:** cada troca abre um chat vazio e a conversa anterior fica guardada na lista. Entrando nela, o assunto continua de onde parou, com a personalidade da versão em uso, e cada resposta mostra quem falou.
 - **Imagem no centro:** na versão Rubro dá para pôr uma imagem sua no meio da energia (Configurações). Ela fica só no PC, em `~/.stark/imagens`.
 - **Continua a conversa:** ao fechar e abrir, o Stark lembra do que vocês falaram, mostra as últimas mensagens e sabe procurar conversas de outros dias.

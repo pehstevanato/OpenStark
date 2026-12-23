@@ -8,6 +8,11 @@ body[data-cor=misto][data-modo=pensando],body[data-cor=misto][data-modo=falando]
 /* Rubro: rosa na espera, rosa forte quando pensa ou fala */
 [data-versao=rubro] body[data-cor]{--base:#F48FB1}
 [data-versao=rubro] body[data-cor][data-modo=pensando],[data-versao=rubro] body[data-cor][data-modo=falando]{--base:#FF3D7F}
+/* BolsoDroid: amarelo na espera, verde em ação. LulaDroid: metal na espera, vermelho em ação */
+[data-versao=bolsodroid] body[data-cor]{--base:#FFD21F}
+[data-versao=bolsodroid] body[data-cor][data-modo=pensando],[data-versao=bolsodroid] body[data-cor][data-modo=falando]{--base:#2FD068}
+[data-versao=luladroid] body[data-cor]{--base:#C3CAD2}
+[data-versao=luladroid] body[data-cor][data-modo=pensando],[data-versao=luladroid] body[data-cor][data-modo=falando]{--base:#FF3B34}
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--fundo);user-select:none;cursor:pointer}
 .bola{position:fixed;left:50%;top:50%;width:var(--lado);height:var(--lado);transform:translate(-50%,-50%);border-radius:50%;overflow:hidden;

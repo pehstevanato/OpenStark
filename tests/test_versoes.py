@@ -17,8 +17,9 @@ from stark.nucleo.configuracoes import CAMPOS, salvar_configuracoes
 
 
 @pytest.fixture(autouse=True)
-def limpo():
+def limpo(monkeypatch, tmp_path):
     antes = {c: os.environ.get(c) for c in CAMPOS}
+    monkeypatch.setattr(versoes, "VOZES_LOCAIS", tmp_path / "vozes.local.json")
     arquivo = ARQUIVO_CHAVES.read_bytes() if ARQUIVO_CHAVES.exists() else None
     for c in CAMPOS:
         os.environ.pop(c, None)
@@ -78,6 +79,49 @@ def test_atende_pelo_nome_escolhido(nome, fala, pedido):
     assert separar_pedido(fala) == pedido
 
 
+@pytest.mark.parametrize("versao, fala, pedido", [
+    ("bolsodroid", "BolsoDroid, que horas são?", "que horas são"),
+    ("bolsodroid", "Bolso Droid, abre o YouTube", "abre o YouTube"),
+    ("luladroid", "Lula droide, vai chover?", "vai chover"),
+    ("luladroid", "O Lula falou ontem na televisão.", None),
+    ("bolsodroid", "O bolso da minha calça rasgou.", None),
+])
+def test_nome_dos_droides_sai_junto_ou_separado(versao, fala, pedido):
+    versoes.trocar(versao)
+    assert separar_pedido(fala) == pedido
+
+
+def test_voz_dos_droides_vem_do_arquivo_local():
+    salvar_configuracoes({"STARK_MOTOR_VOZ": "fish", "STARK_VOZ_FISH": "vozdostark"})
+    versoes.trocar("luladroid")
+    assert os.environ["STARK_VOZ_FISH"] != "vozdostark", "sem o arquivo, não herda a voz de outra versão"
+    versoes.VOZES_LOCAIS.write_text(json.dumps({"luladroid": "abc123", "bolsodroid": "def456"}), encoding="utf-8")
+    versoes.voz_padrao()
+    assert voz() == ("fish", "abc123")
+    versoes.trocar("bolsodroid")
+    assert voz() == ("fish", "def456")
+
+
+def test_droides_sao_parodia_com_as_mesmas_regras():
+    for versao in ("bolsodroid", "luladroid"):
+        versoes.trocar(versao)
+        p = cerebro.personalidade()
+        assert "robô de paródia" in p and versoes.REGRAS_DA_PARODIA in p and "gênio inventor" not in p
+    versoes.trocar("rubro")
+    assert "paródia" not in cerebro.personalidade()
+
+
+def test_toda_versao_tem_cores_em_cada_tela():
+    pasta = servidor.Path(servidor.__file__).parent / "interface"
+    for versao in versoes.VERSOES:
+        if versao == "stark":
+            continue
+        for arquivo in ("versoes.css", "hud.css", "bolinha.css"):
+            assert f"[data-versao={versao}]" in (pasta / arquivo).read_text(encoding="utf-8"), (versao, arquivo)
+        for arquivo in ("energia.js", "holograma/index.html"):
+            assert f"  {versao}: {{" in (pasta / arquivo).read_text(encoding="utf-8"), (versao, arquivo)
+
+
 def test_nao_atende_por_outro_nome():
     versoes.trocar("rubro")
     versoes.batizar("Aurora")
@@ -122,6 +166,43 @@ def test_imagem_do_centro():
     assert c.get("/versoes").json()["imagem"] is False, "a imagem é só daquela versão"
     versoes.trocar("rubro")
     assert c.delete("/versoes/imagem").json()["imagem"] is False
+
+
+@pytest.mark.parametrize("versao", list(versoes.VERSOES))
+def test_cada_personagem_sabe_quem_e(versao, monkeypatch, cerebro_da_tela):
+    from stark.ferramentas import memoria
+
+    monkeypatch.setattr(memoria, "resumo_da_memoria", lambda: " O usuário tem um assistente de voz chamado Stark.")
+    versoes.trocar(versao)
+    cerebro_da_tela.responder("oi, quem é você?")
+    sistema = cerebro_da_tela.recebidas[-1][0]["content"]
+    meu = versoes.nome()
+    assert f"Você é o {meu}" in sistema
+    assert sistema.index("chamado Stark") < sistema.index(f"Quem você é: {meu}"), "a identidade vem depois da memória"
+    trecho = sistema[sistema.index("Quem você é:"):]
+    outros = trecho[trecho.index("fantasia de outro."):trecho.index("são outros personagens")]
+    assert meu not in outros and all(versoes.nome(v) in outros for v in versoes.VERSOES if v != versao)
+
+
+def test_cada_personagem_tem_o_proprio_vocabulario():
+    marcas = {"stark": "relaxa", "rubro": "moleque", "bolsodroid": "talkey", "luladroid": "companheiro"}
+    assert set(marcas) == set(versoes.VERSOES)
+    for versao, marca in marcas.items():
+        versoes.trocar(versao)
+        fala = versoes.identidade().split("Como você fala")[1]
+        assert marca in fala
+        assert not any(outra in fala for v, outra in marcas.items() if v != versao), versao
+        assert not any(versoes.nome() in exemplo for exemplo in versoes.VERSOES[versao]["falas"][1]), "dizer o próprio nome interrompe a fala"
+
+
+def test_conversa_antiga_mostra_quem_respondeu(cerebro_da_tela):
+    from stark.ferramentas.conversas import buscar_conversas
+
+    versoes.trocar("luladroid")
+    cerebro_da_tela.responder("vamos falar de churrasco")
+    versoes.trocar("bolsodroid")
+    achado = buscar_conversas("churrasco")
+    assert "LulaDroid: Ok." in achado and "você é BolsoDroid" in achado
 
 
 # --- chats ---

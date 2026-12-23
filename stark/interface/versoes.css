@@ -1,36 +1,43 @@
 /* Cores e detalhes de cada versão. O Stark usa o estilo.css puro; as outras mudam só o que está aqui. */
 .so-energia{display:none}
-[data-versao=rubro]{--fundo:#0A0709;--linha:#3A2831;--linha2:#2A1D24;--ouro:#F7B3CB;--vermelho:#C92F66;--gelo:#FFF;--texto:#F6EEF1;--fraco:#A8939C;--medio:#D3C2C9;--verde:#FFD3E1}
-[data-versao=rubro] .so-anel{display:none!important}
-[data-versao=rubro] .so-energia{display:block}
-[data-versao=rubro] .app{background:var(--fundo)}
-[data-versao=rubro] .varre,[data-versao=rubro] .halo{display:none}
-[data-versao=rubro] .topo{border-bottom-color:rgba(247,179,203,.22)}
-[data-versao=rubro] .selo.verde,[data-versao=rubro] .mudo-btn,[data-versao=rubro] .btn-mic,[data-versao=rubro] .btn-som{border-color:#6B3A4E}
-[data-versao=rubro] .selo i{background:#FF8FB5;border-radius:50%}
-[data-versao=rubro] .hud{background:rgba(14,9,12,.55);border-color:rgba(247,179,203,.16)}
-[data-versao=rubro] .hud::before,[data-versao=rubro] .hud::after{border:0;height:1px;width:45%}
-[data-versao=rubro] .hud::before{background:linear-gradient(90deg,#fff,transparent)}
-[data-versao=rubro] .hud::after{background:linear-gradient(270deg,#FF8FB5,transparent)}
-[data-versao=rubro] .cartao h2,[data-versao=rubro] #config h2,[data-versao=rubro] .gaveta h2{color:var(--medio)}
-[data-versao=rubro] .dia .c{color:var(--ouro)}
-[data-versao=rubro] .trilho div,[data-versao=rubro] .dia .trilho div{background:#F7B3CB}
-[data-versao=rubro] .tele .trilho.bateria div{background:linear-gradient(90deg,#C92F66,#fff)}
-[data-versao=rubro] .msg.stark .texto{background:rgba(14,9,12,.5);border-left:1px solid #FF8FB5}
-[data-versao=rubro] .msg.voce .texto{background:rgba(247,179,203,.1);border-color:rgba(247,179,203,.3)}
-[data-versao=rubro] #ler-mic{color:var(--verde)!important}
-[data-versao=rubro] .gaveta,[data-versao=rubro] #config{background:#120C0F}
-[data-versao=rubro] #onda span:nth-child(odd){background:#fff!important}
-[data-versao=rubro] #onda span:nth-child(even){background:#E0588A!important}
+[data-versao=rubro]{--fundo:#0A0709;--linha:#3A2831;--linha2:#2A1D24;--ouro:#F7B3CB;--vermelho:#C92F66;--gelo:#FFF;--texto:#F6EEF1;--fraco:#A8939C;--medio:#D3C2C9;--verde:#FFD3E1;--fundo2:#120C0F;--fundo-rgb:10,7,9;--painel-rgb:14,9,12;--ouro-rgb:247,179,203;--borda:#6B3A4E;--vivo:#FF8FB5;--onda:#E0588A;--barra:#fff}
+[data-versao=bolsodroid]{--fundo:#060907;--linha:#25402F;--linha2:#1A2C21;--ouro:#FFD21F;--vermelho:#1B8F43;--gelo:#FFF;--texto:#F2F6EE;--fraco:#93A596;--medio:#C6D3C6;--verde:#8EE6A6;--fundo2:#0A110D;--fundo-rgb:6,9,7;--painel-rgb:8,14,10;--ouro-rgb:255,210,31;--borda:#3B6B4C;--vivo:#2FBF62;--onda:#2FBF62;--barra:#FFD21F}
+[data-versao=luladroid]{--fundo:#08080A;--linha:#3A3034;--linha2:#292427;--ouro:#D5DADF;--vermelho:#C8161F;--gelo:#FFF;--texto:#F4F2F2;--fraco:#A09A9C;--medio:#CDCACB;--verde:#FF9A94;--fundo2:#111013;--fundo-rgb:8,8,10;--painel-rgb:13,12,14;--ouro-rgb:213,218,223;--borda:#6A4448;--vivo:#F0392F;--onda:#E0262D;--barra:#E4E8EC}
+[data-versao]:not([data-versao=stark]) .so-anel{display:none!important}
+[data-versao]:not([data-versao=stark]) .so-energia{display:block}
+[data-versao]:not([data-versao=stark]) .app{background:var(--fundo)}
+[data-versao]:not([data-versao=stark]) .varre,[data-versao]:not([data-versao=stark]) .halo{display:none}
+[data-versao]:not([data-versao=stark]) .topo{border-bottom-color:rgba(var(--ouro-rgb),.22)}
+[data-versao]:not([data-versao=stark]) .selo.verde,[data-versao]:not([data-versao=stark]) .mudo-btn,[data-versao]:not([data-versao=stark]) .btn-mic,[data-versao]:not([data-versao=stark]) .btn-som{border-color:var(--borda)}
+[data-versao]:not([data-versao=stark]) .selo i{background:var(--vivo);border-radius:50%}
+[data-versao]:not([data-versao=stark]) .hud{background:rgba(var(--painel-rgb),.55);border-color:rgba(var(--ouro-rgb),.16)}
+[data-versao]:not([data-versao=stark]) .hud::before,[data-versao]:not([data-versao=stark]) .hud::after{border:0;height:1px;width:45%}
+[data-versao]:not([data-versao=stark]) .hud::before{background:linear-gradient(90deg,var(--barra),transparent)}
+[data-versao]:not([data-versao=stark]) .hud::after{background:linear-gradient(270deg,var(--vivo),transparent)}
+[data-versao]:not([data-versao=stark]) .cartao h2,[data-versao]:not([data-versao=stark]) #config h2,[data-versao]:not([data-versao=stark]) .gaveta h2{color:var(--medio)}
+[data-versao]:not([data-versao=stark]) .dia .c{color:var(--ouro)}
+[data-versao]:not([data-versao=stark]) .trilho div,[data-versao]:not([data-versao=stark]) .dia .trilho div{background:var(--ouro)}
+[data-versao]:not([data-versao=stark]) .tele .trilho.bateria div{background:linear-gradient(90deg,var(--vermelho),#fff)}
+[data-versao]:not([data-versao=stark]) .msg.stark .texto{background:rgba(var(--painel-rgb),.5);border-left:1px solid var(--vivo)}
+[data-versao]:not([data-versao=stark]) .msg.voce .texto{background:rgba(var(--ouro-rgb),.1);border-color:rgba(var(--ouro-rgb),.3)}
+[data-versao]:not([data-versao=stark]) #ler-mic{color:var(--verde)!important}
+[data-versao]:not([data-versao=stark]) .gaveta,[data-versao]:not([data-versao=stark]) #config{background:var(--fundo2)}
+[data-versao]:not([data-versao=stark]) #onda span:nth-child(odd){background:var(--barra)!important}
+[data-versao]:not([data-versao=stark]) #onda span:nth-child(even){background:var(--onda)!important}
 /* imagem escolhida pela pessoa, dentro do anel de energia */
 #retrato{position:absolute;inset:22px;border-radius:50%;background:center/cover no-repeat;-webkit-mask:radial-gradient(circle,#000 58%,transparent 71%);mask:radial-gradient(circle,#000 58%,transparent 71%);filter:saturate(.85) contrast(1.05);transition:filter .4s}
-[data-versao=rubro] #retrato[hidden],html:not([data-versao=rubro]) #retrato{display:none}
+[data-versao]:not([data-versao=stark]) #retrato[hidden],html:not([data-versao]) #retrato,[data-versao=stark] #retrato{display:none}
 .modo-pensando #retrato{filter:saturate(.5) contrast(1.15) brightness(.75)}
 .mudo #retrato{filter:grayscale(1) brightness(.55)}
-[data-versao=rubro] .visual-holograma #energia,.visual-holograma #retrato{display:none}
-[data-versao=rubro] .veu{background:linear-gradient(270deg,rgba(10,7,9,.82) 0,rgba(10,7,9,.7) 330px,transparent 520px),linear-gradient(180deg,transparent 42%,rgba(10,7,9,.7) 68%,rgba(10,7,9,.88))}
+[data-versao]:not([data-versao=stark]) .visual-holograma #energia,.visual-holograma #retrato{display:none}
+[data-versao]:not([data-versao=stark]) .veu{background:linear-gradient(270deg,rgba(var(--fundo-rgb),.82) 0,rgba(var(--fundo-rgb),.7) 330px,transparent 520px),linear-gradient(180deg,transparent 42%,rgba(var(--fundo-rgb),.7) 68%,rgba(var(--fundo-rgb),.88))}
 /* escolher a versão */
-.escolha-versao{display:flex;gap:8px;margin-top:6px}
+#menu-versao{position:fixed;z-index:30;min-width:190px;padding:6px;border:1px solid var(--linha);background:var(--fundo2,#0E0F13);box-shadow:0 12px 30px rgba(0,0,0,.5)}
+#menu-versao[hidden]{display:none}
+#menu-versao button{display:block;width:100%;padding:10px 12px;border:0;background:transparent;color:var(--medio);font:14px Inter,system-ui,sans-serif;text-align:left;cursor:pointer}
+#menu-versao button:hover,#menu-versao button:focus-visible{background:rgba(255,255,255,.07);color:var(--texto)}
+#menu-versao button[aria-checked=true]{color:var(--ouro)}
+.escolha-versao{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
 #config .escolha-versao button{flex:1;border:1px solid var(--linha);background:transparent;color:var(--medio)}
 #config .escolha-versao button[aria-pressed=true]{border-color:var(--ouro);color:var(--ouro)}
 #config .linha-botoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}

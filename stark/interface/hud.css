@@ -5,6 +5,10 @@
   --painel:#140508;--painel2:#1C080C;--brilho:0 0 5px rgba(211,36,44,.8);--brilho-ouro:0 0 5px rgba(242,198,97,.6)}
 [data-versao=rubro]{--vermelho:#E0588A;--carmim:#6B2A45;--ouro:#F7B3CB;--ambar:#F39ABA;--claro:#FFF;--fraco:#BCA6AF;
   --painel:#120A0E;--painel2:#1E1117;--brilho:0 0 5px rgba(224,88,138,.8);--brilho-ouro:0 0 5px rgba(247,179,203,.6)}
+[data-versao=bolsodroid]{--vermelho:#2FBF62;--carmim:#14522B;--ouro:#FFD21F;--ambar:#E5BE2A;--claro:#FBFFF0;--fraco:#A5B5A6;
+  --painel:#08100B;--painel2:#0F1C14;--brilho:0 0 5px rgba(47,191,98,.8);--brilho-ouro:0 0 5px rgba(255,210,31,.6)}
+[data-versao=luladroid]{--vermelho:#F0392F;--carmim:#7A1218;--ouro:#D5DADF;--ambar:#B9C0C8;--claro:#FFF;--fraco:#AAA5A7;
+  --painel:#0F0D0F;--painel2:#1B1719;--brilho:0 0 5px rgba(240,57,47,.8);--brilho-ouro:0 0 5px rgba(213,218,223,.5)}
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--painel)!important}
 body{color:var(--claro);font-family:'JetBrains Mono',ui-monospace,Consolas,monospace;font-size:12px;letter-spacing:.08em;user-select:none;cursor:default}

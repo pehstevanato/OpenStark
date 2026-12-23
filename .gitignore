@@ -12,6 +12,9 @@ configurar-memoria-log.txt
 .env
 *.env
 
+# Vozes que ficam só neste PC (veja stark/nucleo/versoes.py)
+vozes.local.json
+
 # Logs
 *.log
 

@@ -22,7 +22,7 @@ Projeto pessoal, não comercial, inspirado na arquitetura do [Open Ultron](https
 - **Bolinha no canto da tela:** uma bolinha redonda, sempre no topo, mostra o que o Stark está fazendo (espera, ouvindo você falar, pensando, falando, mudo). Um clique silencia o microfone, dois cliques abrem o Stark, arrastar muda de lugar e o botão direito abre um menu (inclui esconder). A cor (misto, dourado ou vermelho) e o liga/desliga ficam em Configurações.
 - **Modo overlay (HUD):** Ctrl+Alt+H mostra os painéis do Stark por cima de qualquer programa; o resto da tela continua visível e clicável.
 - **App:** janela própria (pywebview), com conversa, clima, lembretes e telemetria. Dois visuais: **Núcleo** (anéis e partículas) ou **Holograma** 3D.
-- **Versões:** Stark (vermelho e dourado) ou Rubro (rosa e branco), cada uma com visual, jeito de falar, nome e voz próprios. O nome pode ser trocado, e é por ele que ela atende. Trocar de versão abre um chat novo; voltando a um chat anterior, a conversa continua com a versão em uso.
+- **Versões:** Stark (vermelho e dourado), Rubro (rosa e branco) e duas paródias de robô, BolsoDroid (verde e amarelo) e LulaDroid (vermelho e metal), cada uma com visual, jeito de falar, nome e voz próprios. O nome pode ser trocado, e é por ele que ela atende. Trocar de versão abre um chat novo; voltando a um chat anterior, a conversa continua com a versão em uso.
 - **Mudo** pelo botão do campo de texto, pelo topo, clicando no núcleo ou pelo ícone na bandeja.
 - **Instância única:** abrir de novo traz a janela que já está aberta. Fechar esconde perto do relógio.
 
@@ -68,7 +68,7 @@ Pela engrenagem no app ou no `~/.stark/chaves.env` (fora do repositório):
 | `STARK_MICROFONE`, `STARK_SENSIBILIDADE` | Qual microfone e quão alto precisa falar |
 | `STARK_STT_MODELO` | Modelo de reconhecimento de fala (`turbo` padrão: baixa ~560 MB na primeira vez e usa ~2 GB de memória; `small` e `base` são mais leves e entendem menos) |
 | `STARK_MODELO` | Modelo da NVIDIA |
-| `STARK_VERSAO` | Versão em uso: `stark` ou `rubro`. Nomes e vozes de cada uma ficam em `~/.stark/versoes.json` |
+| `STARK_VERSAO` | Versão em uso: `stark`, `rubro`, `bolsodroid` ou `luladroid`. Nomes e vozes de cada uma ficam em `~/.stark/versoes.json`. A voz padrão dos droides não vem no repositório: crie `vozes.local.json` na pasta do projeto com `{"bolsodroid": "ID do Fish Audio", "luladroid": "ID do Fish Audio"}` |
 | `STARK_VOZ_ATIVA`, `STARK_VISUAL` | Ligar a voz; visual `nucleo` ou `holograma` |
 | `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` | Gmail, com uma [senha de app](https://myaccount.google.com/apppasswords) (não a sua senha) |
 | `GOOGLE_CALENDAR_ICS` | Endereço secreto iCal da agenda (Configurações da agenda no Google Agenda) |
