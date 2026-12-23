@@ -110,6 +110,7 @@ def test_motor_local_escolhido(monkeypatch):
     ("Ei, Stark! Abre o Spotify", "Abre o Spotify"),
     ("heystark toca música", "toca música"),
     ("Hey, Star. Qual o clima?", "Qual o clima"),
+    ("Starki, abre o Spotify", "abre o Spotify"),
     ("Stark", ""),
     ("Stark, liga a luz", "liga a luz"),
 ])

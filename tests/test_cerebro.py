@@ -89,6 +89,52 @@ def test_escolhe_o_mais_rapido_e_ignora_quem_falhou(monkeypatch):
     assert all(m in c._modelos_fora for m in MODELOS_CANDIDATOS[2:])
 
 
+def test_primeiro_pedido_ao_abrir_espera_a_escolha_do_modelo(cerebro_falso, monkeypatch):
+    """Com o padrão travado, o primeiro pedido vai para o modelo que respondeu, sem esperar o teste dos lentos."""
+    import threading
+
+    padrao, bom = MODELOS_CANDIDATOS[0], MODELOS_CANDIDATOS[-1]
+    testando, liberar_bom, liberar_lentos = threading.Event(), threading.Event(), threading.Event()
+
+    def teste(url, json, **k):
+        testando.set()
+        if json["model"] == bom:
+            liberar_bom.wait(5)
+            return resposta_nvidia("Terça.")
+        liberar_lentos.wait(5)
+        raise httpx.ReadTimeout("travado")
+
+    monkeypatch.setattr(modulo.httpx, "post", teste)
+    usados = []
+    c = cerebro_falso(lambda req: usados.append(json.loads(req.content)["model"]) or resposta_nvidia("São nove horas."))
+    escolha = threading.Thread(target=c.escolher_modelo)
+    escolha.start()
+    assert testando.wait(5)
+    respostas = []
+    pedido = threading.Thread(target=lambda: respostas.append(c.responder("que horas são?")))
+    pedido.start()
+    pedido.join(0.3)
+    assert usados == [], "não pode mandar o pedido para o modelo padrão antes da escolha"
+    liberar_bom.set()
+    pedido.join(3)
+    assert respostas == ["São nove horas."] and usados == [bom] and padrao not in usados
+    assert escolha.is_alive(), "o pedido saiu sem esperar os modelos travados"
+    liberar_lentos.set()
+    escolha.join(5)
+    assert c.modelo == bom
+
+
+def test_se_nenhum_modelo_responde_o_pedido_nao_fica_preso(cerebro_falso, monkeypatch):
+    def teste(url, **k):
+        raise httpx.ReadTimeout("travado")
+
+    monkeypatch.setattr(modulo.httpx, "post", teste)
+    c = cerebro_falso(lambda req: resposta_nvidia("Oi."))
+    c.escolher_modelo()
+    assert c.modelo is None and c._modelo_escolhido.is_set()
+    assert c.responder("oi") == "Oi."
+
+
 def test_conversa_completa_registra_tokens(cerebro_falso):
     from stark.nucleo import uso
 

@@ -8,6 +8,11 @@
 - **Memória maior:** até 150 lembranças vão em cada conversa (antes 40), e dá para procurar nelas.
 - **Bolinha no canto da tela:** uma bolinha redonda, sempre no topo, no canto inferior direito, que muda conforme o Stark: espera (cor escolhida, respirando), ouve você falar (azul), pensa (arco girando), fala (pulsando), voz desligada (apagada) ou microfone no mudo (cinza). **Um clique** silencia ou volta o microfone, **dois cliques** abrem o Stark, **arrastar** muda de lugar e o **botão direito** abre um menu (abrir, silenciar, voltar para o canto, esconder). A cor é à escolha em Configurações: **misto** (padrão: dourado na espera, vermelho quando pensa e fala), só dourado ou só vermelho. Não aparece na barra de tarefas, nasce junto com o Stark (também no início com o Windows) e liga/desliga em Configurações ou no menu da bandeja; esconder pelo menu guarda a escolha.
 
+### Correções
+
+- O primeiro pedido depois de abrir podia ficar 45 segundos parado e falhar, porque ia para um modelo da NVIDIA travado enquanto o Stark ainda testava qual usar. Agora ele espera a escolha, que termina assim que o primeiro modelo responde.
+- "Starki", como o reconhecimento de fala às vezes escreve, também chama o Stark.
+
 ## v0.3.0 — 2026-12-21
 
 ### Novidades

@@ -70,6 +70,8 @@ class Cerebro:
         self.modelo = None  # troca para um modelo reserva se o principal não existir mais
         self.usar_extras = True  # ajustes por modelo (desligar o "pensar"); some se o modelo recusar
         self._modelos_fora: set[str] = set()  # modelos que a NVIDIA tirou do ar (404/410)
+        self._modelo_escolhido = threading.Event()  # desligado só enquanto o teste dos modelos roda
+        self._modelo_escolhido.set()
 
     # --- chats ---
 
@@ -214,12 +216,19 @@ class Cerebro:
         return texto
 
     def escolher_modelo(self) -> None:
-        """Testa os modelos candidatos ao mesmo tempo e fica com o mais rápido que respondeu.
+        """Testa os modelos candidatos ao mesmo tempo e fica com o primeiro que responder.
         A NVIDIA aposenta modelos sem aviso, e a velocidade de cada um muda com o movimento do dia."""
         chave = os.environ.get("NVIDIA_API_KEY")
         if not chave or os.environ.get("STARK_MODELO"):
             return
-        from concurrent.futures import ThreadPoolExecutor
+        self._modelo_escolhido.clear()  # um pedido feito agora espera a escolha (veja _chamar_modelo)
+        try:
+            self._testar_candidatos(chave)
+        finally:
+            self._modelo_escolhido.set()
+
+    def _testar_candidatos(self, chave: str) -> None:
+        from concurrent.futures import ThreadPoolExecutor, as_completed
 
         pergunta = [{"role": "user", "content": "Responda em português, só com uma frase curta: que dia vem depois de segunda?"}]
 
@@ -238,20 +247,23 @@ class Cerebro:
             return modelo, time.perf_counter() - inicio, texto[:40]
 
         with ThreadPoolExecutor(len(MODELOS_CANDIDATOS)) as grupo:
-            resultados = list(grupo.map(testar, MODELOS_CANDIDATOS))
-        for modelo, tempo, obs in resultados:
-            print(f"[cérebro] teste {modelo}: " + (f"{tempo:.1f} s · {obs!r}" if tempo else f"falhou ({obs})"))
-            if tempo is None and obs in ("erro 404", "erro 410"):
-                self._modelos_fora.add(modelo)
-        bons = sorted((t, m) for m, t, _ in resultados if t is not None)
-        if bons:
-            self.modelo = bons[0][1]
-            self.usar_extras = True
-            print(f"[cérebro] usando {self.modelo} (o mais rápido agora).")
-        else:
+            escolhido = None
+            for teste in as_completed([grupo.submit(testar, m) for m in MODELOS_CANDIDATOS]):
+                modelo, tempo, obs = teste.result()
+                print(f"[cérebro] teste {modelo}: " + (f"{tempo:.1f} s · {obs!r}" if tempo is not None else f"falhou ({obs})"))
+                if tempo is None and obs in ("erro 404", "erro 410"):
+                    self._modelos_fora.add(modelo)
+                if tempo is not None and escolhido is None:  # não espera os lentos, que podem levar 25 s
+                    escolhido = self.modelo = modelo
+                    self.usar_extras = True
+                    print(f"[cérebro] usando {modelo} (o mais rápido agora).")
+                    self._modelo_escolhido.set()
+        if escolhido is None:
             print("[cérebro] nenhum modelo candidato respondeu; fico com o padrão e tento os reservas se precisar.")
 
     def _chamar_modelo(self, chave: str, mensagens: list[dict]) -> dict:
+        # Logo ao abrir, o modelo padrão pode ser justamente um que está travado: espera a escolha terminar.
+        self._modelo_escolhido.wait(timeout=30)
         modelo = self.modelo or modelo_atual()
         corpo = {"model": modelo, "messages": mensagens, "temperature": 0.6, "max_tokens": 400}
         if self.usar_extras:

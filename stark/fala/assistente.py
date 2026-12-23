@@ -20,8 +20,8 @@ from stark.fala.ouvido import Ouvido
 
 # Como o Whisper costuma escrever "Stark" e "Hey Stark" em português
 PADRAO_ATIVACAO = re.compile(
-    r"\b(?:(?:h?e[iy]|hei)[\s,!]*)?(?:e?i?s?tar(?:k|ke|que|qui|c)|stark?)\b"
-    r"|\b(?:h?e[iy])s?tar(?:k|ke|que|c)\b"  # tudo junto: "heystark", "eistark"
+    r"\b(?:(?:h?e[iy]|hei)[\s,!]*)?(?:e?i?s?tar(?:k|ke|ki|que|qui|c)|stark?)\b"
+    r"|\b(?:h?e[iy])s?tar(?:k|ke|ki|que|c)\b"  # tudo junto: "heystark", "eistark"
 )
 FATOR_DURANTE_FALA = 2.5  # enquanto o Stark fala, só conta voz bem mais alta que o eco dele
 ESPERA_PELO_PEDIDO = 8  # segundos esperando o pedido depois de "Stark" sozinho
