@@ -44,6 +44,7 @@ from stark.fala.motores.xtts import carregar_xtts, sintetizar_xtts, voz_xtts_atu
 MOTORES = ("edge", "piper", "xtts", "fish")
 BLOCO = 1024  # amostras por escrita na placa de som (~45 ms): dá para parar quase na hora
 _avisou_motor: dict[str, bool] = {}
+pausa = threading.Event()  # ligada, a fala congela onde está (alguém começou a falar por cima)
 
 
 # --- preferências ----------------------------------------------------------------
@@ -129,6 +130,8 @@ def tocar(audio: np.ndarray, taxa: int, parar: threading.Event) -> bool:
 
     with sd.OutputStream(samplerate=taxa, channels=1, dtype="float32", blocksize=BLOCO) as saida:
         for inicio in range(0, len(audio), BLOCO):
+            while pausa.is_set() and not parar.is_set():
+                time.sleep(0.02)
             if parar.is_set():
                 saida.abort()
                 return False
@@ -144,11 +147,13 @@ class Locutor:
         self.sintetizar = sintetizar
         self.tocar = tocar
         self.primeiro_som: float | None = None  # segundos até a primeira frase começar a tocar
+        self.ditas: list[str] = []  # frases que chegaram a tocar: o que a pessoa ouviu antes de interromper
 
     def falar(self, texto: str, parar: threading.Event | None = None) -> bool:
         """Devolve True se falou tudo, False se foi interrompido."""
         parar = parar or threading.Event()
         frases = dividir_em_frases(texto)
+        self.ditas = []
         if not frases:
             return True
         prontas: queue.Queue = queue.Queue(maxsize=2)  # no máximo 2 frases adiantadas
@@ -160,7 +165,7 @@ class Locutor:
                 if parar.is_set():
                     break
                 try:
-                    prontas.put(self.sintetizar(frase))
+                    prontas.put((frase, *self.sintetizar(frase)))
                 except Exception as erro:
                     prontas.put(erro)
                     return
@@ -180,7 +185,10 @@ class Locutor:
                 raise item
             if self.primeiro_som is None:
                 self.primeiro_som = time.perf_counter() - inicio
-            if parar.is_set() or not self.tocar(item[0], item[1], parar):
+            if parar.is_set():
+                return False
+            self.ditas.append(item[0])
+            if not self.tocar(item[1], item[2], parar):
                 return False
 
 

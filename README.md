@@ -8,7 +8,7 @@ Projeto pessoal, não comercial, inspirado na arquitetura do [Open Ultron](https
 
 - **Voz em português:** ativação por "Hey Stark" ou só "Stark", reconhecimento de fala no próprio PC (Whisper large-v3-turbo; nenhum áudio sai dele) e fala em streaming: a primeira frase toca enquanto as outras são geradas. Depois de uma resposta, dá para continuar a conversa por 10 s sem repetir "Stark".
 - **Três motores de voz, todos gratuitos:** Edge (vozes neurais da Microsoft, mais naturais, precisa de internet), Piper (roda no PC, sem internet) e XTTS-v2 (opcional, local, pesado, uso não comercial). Se o Edge ou o XTTS falharem, ele usa o Piper sozinho.
-- **Interromper:** diga "Stark" enquanto ele fala (melhor com fone), aperte Esc ou o botão de parar. Botões separados para microfone e som.
+- **Interromper:** é só falar por cima, como numa ligação: ele se cala na hora, escuta e atende a correção. Um "aham" ou uma tosse não o tiram do assunto. Use fone de ouvido; sem fone, se ele ouvir a própria voz, volta a exigir o nome. Esc e o botão de parar também valem. Botões separados para microfone e som.
 - **Cérebro:** modelos gratuitos da NVIDIA (escolhe o mais rápido ao abrir), com personalidade de gênio inventor confiante e sarcástico.
 - **Ferramentas:** clima com chuva hora a hora (Open-Meteo), lembretes, abrir apps e sites, volume e mídia, pesquisa na web e notícias (DuckDuckGo). Ele pesquisa antes de afirmar qualquer fato atual, em vez de inventar.
 - **Google Agenda:** lê seus compromissos e cria eventos (abre o Google Agenda preenchido para você salvar).

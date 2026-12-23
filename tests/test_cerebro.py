@@ -197,7 +197,7 @@ def test_o_modelo_pode_pesquisar_sozinho_e_comentar(cerebro_falso, monkeypatch):
     assert "tool" in rodada[1], "o resultado da pesquisa tem que voltar para o modelo antes da resposta"
 
 
-def test_avisa_que_veio_por_voz(cerebro_falso):
+def test_avisa_que_veio_por_voz_e_que_foi_interrompido(cerebro_falso):
     import json
 
     sistemas = []
@@ -208,6 +208,9 @@ def test_avisa_que_veio_por_voz(cerebro_falso):
 
     c = cerebro_falso(handler)
     c.responder("oi")
+    c.cortada = "Hoje vai chover"
     c.responder("não, amanhã", por_voz=True)
-    assert "reconhecimento de fala" not in sistemas[0]
-    assert "reconhecimento de fala" in sistemas[1]
+    c.responder("valeu")
+    assert "reconhecimento de fala" not in sistemas[0] and "falou por cima" not in sistemas[0]
+    assert "reconhecimento de fala" in sistemas[1] and "Hoje vai chover" in sistemas[1]
+    assert "falou por cima" not in sistemas[2]

@@ -82,6 +82,7 @@ class Cerebro:
         self.registro: list[dict] = []  # o que a interface mostra (com as ferramentas usadas)
         self.chat = diario.novo_id()  # em qual chat a conversa está
         self._retomada: datetime | None = None  # até quando vai a conversa que já estava guardada
+        self.cortada: str | None = None  # o que deu para ouvir da última resposta, se o usuário falou por cima
         self._trava = threading.Lock()  # chat e voz usam o mesmo cérebro, um de cada vez
         self.cliente = httpx.Client(base_url=URL_NVIDIA, timeout=httpx.Timeout(45, connect=10))
         self.usar_ferramentas = True  # desliga sozinho se o modelo não aceitar ferramentas
@@ -135,6 +136,7 @@ class Cerebro:
     def _carregar_chat(self, chat: str) -> None:
         self.chat = chat
         self.historico, self.registro, self._retomada = [], [], None
+        self.cortada = None
         trocas = diario.ler(chat)
         hoje = datetime.now().date()
         for troca in trocas[-LIMITE_HISTORICO // 2:]:
@@ -157,6 +159,17 @@ class Cerebro:
             f" As mensagens até {self._retomada:%d/%m/%Y %H:%M} são de antes: depois delas o app foi fechado ou o usuário "
             "estava em outro chat. Lembre delas se o assunto voltar, mas não trate pedidos antigos como pendentes, nem use "
             "um 'sim' de agora para confirmar algo perguntado naquela hora, e busque de novo dados que mudam (hora, clima, notícias)."
+        )
+
+    def _aviso_da_interrupcao(self) -> str:
+        """Sem isso o modelo acha que o usuário ouviu a resposta inteira."""
+        cortada, self.cortada = self.cortada, None
+        if cortada is None:
+            return ""
+        ouviu = f"só ouviu até aqui: \"{cortada}\"" if cortada else "não chegou a ouvir nada dela"
+        return (
+            f" O usuário falou por cima da sua última resposta e {ouviu}. O que ele disse agora provavelmente corrige o pedido "
+            "ou muda de assunto: atenda isso direto, sem reclamar da interrupção e sem repetir o que já disse."
         )
 
     def responder(self, mensagem: str, por_voz: bool = False) -> str:
@@ -203,6 +216,7 @@ class Cerebro:
         sistema = f"{personalidade()} Agora são {agora:%H:%M} de {agora:%A, %d/%m/%Y}.{resumo_da_memoria()}{self._aviso_da_retomada()}"
         if por_voz:
             sistema += AVISO_DE_VOZ
+        sistema += self._aviso_da_interrupcao()
         mensagens = [
             {"role": "system", "content": sistema},
             *self.historico[-LIMITE_HISTORICO:],

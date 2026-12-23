@@ -1,7 +1,7 @@
 """O ciclo de voz do Stark: ouvir "Stark" (ou "Hey Stark"), entender o pedido, responder falando.
 
-Enquanto ele fala, dá para interromper: dizendo "Stark" (de preferência com fone de ouvido, para ele
-não se ouvir), pelo botão de parar ou pela tecla Esc.
+Enquanto ele fala, dá para interromper só falando por cima (com fone de ouvido, para ele não se ouvir),
+pelo botão de parar ou pela tecla Esc.
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ import threading
 import time
 import unicodedata
 from collections import deque
+from difflib import SequenceMatcher
 
 from stark.ferramentas import lembretes
 from stark.fala import vocabulario, voz
@@ -25,11 +26,18 @@ PADRAO_ATIVACAO = re.compile(
     r"\b(?:(?:h?e[iy]|hei)[\s,!]*)?(?:e?i?s?tar(?:k|ke|ki|que|qui|c)|stark?)\b"
     r"|\b(?:h?e[iy])s?tar(?:k|ke|ki|que|c)\b"  # tudo junto: "heystark", "eistark"
 )
-FATOR_DURANTE_FALA = 2.5  # enquanto o Stark fala, só conta voz bem mais alta que o eco dele
+FATOR_DURANTE_FALA = 2.5  # enquanto o Stark fala, só conta voz mais alta que o eco dele
 ESPERA_PELO_PEDIDO = 8  # segundos esperando o pedido depois de "Stark" sozinho
 JANELA_DE_CONVERSA = 10  # depois de responder, a próxima fala nesse tempo dispensa dizer "Stark"
 ESPERA_PELO_RESTO = 1.5  # segundos a mais quando a fala parou no meio ("o nome dele é...")
 
+# Fala que só mostra que a pessoa está ouvindo: o Stark continua de onde parou
+SO_ACOMPANHANDO = re.compile(r"(?:(?:a?ham|u?hum|h[mu]+m*|ah+|oh+|sei|t[aá]|ok|okay|certo|entendi|isso|legal|sim|é|e aí)[\s,.!]*)+")
+# Pedido só para calar: não vira pergunta para o cérebro
+SO_PARAR = re.compile(
+    r"(?:(?:para|pare|p[aá]ra|parou|chega|sil[eê]ncio|quieto|calma|espera|espera a[ií]|pera|pera a[ií]|stop|"
+    r"cala a boca|pode parar|para de falar|t[aá] bom|j[aá] deu)[\s,.!]*)+"
+)
 LIGACOES = set("a o as os e é ou um uma de do da dos das no na em por para pra pro com sem que se mas porque como qual quando meu minha".split())
 SOLETRANDO = re.compile(r"(?<!\w)(?<![,\-] )(?!é)(?:[^\W\d_][\s,.\-]+){2,}[^\W\d_](?!\w)")
 
@@ -63,6 +71,15 @@ def juntar_letras(texto: str) -> str:
         return "".join(letras).capitalize()
 
     return SOLETRANDO.sub(junta, texto)
+
+
+def e_eco(ouvido: str, falado: str) -> bool:
+    """O microfone pegou a voz do próprio Stark (caixa de som em vez de fone)?"""
+    palavras = re.findall(r"\w+", sem_acentos(ouvido.lower()))
+    ditas = re.findall(r"\w+", sem_acentos(falado.lower()))
+    # Só vale a mesma sequência: quem corrige ("não é vários, é Varus") também repete palavras da resposta
+    igual = SequenceMatcher(None, palavras, ditas, autojunk=False).find_longest_match().size
+    return len(palavras) >= 5 and igual / len(palavras) >= 0.8
 
 
 def bipe() -> None:
@@ -125,18 +142,19 @@ class Assistente:
         """Fala o texto. Devolve False se foi interrompido.
 
         Sem `vigiar` (chat digitado, lembretes), o microfone fica pausado: ele não se ouve.
-        Com `vigiar` (conversa por voz), o microfone continua ligado procurando "Stark" para interromper.
+        Com `vigiar` (conversa por voz), o microfone continua ligado: falar por cima interrompe.
         """
         assert self.ouvido
         if not voz.som_ligado():
             return True
         with self._trava_fala:
             self.parar_fala.clear()
+            voz.pausa.clear()
             vigiar = vigiar and interromper_por_voz() and not estado.mudo
             fim = threading.Event()
             vigia = None
             if vigiar:
-                vigia = threading.Thread(target=self._vigiar, args=(fim,), daemon=True, name="stark-vigia")
+                vigia = threading.Thread(target=self._vigiar, args=(fim, texto), daemon=True, name="stark-vigia")
                 vigia.start()
             else:
                 self.ouvido.pausado.set()
@@ -148,29 +166,64 @@ class Assistente:
                 print(f"[voz] não consegui falar: {erro}")
             finally:
                 fim.set()
+                estado.definir_modo("ouvindo")
                 if vigia:
-                    vigia.join(timeout=5)
+                    vigia.join(timeout=60)  # se a pessoa começou a falar no finzinho, espera ela terminar
+                voz.pausa.clear()
                 self.ouvido.limpar()
                 self.ouvido.pausado.clear()
-                estado.definir_modo("ouvindo")
             if not completo:
                 print("[voz] fala interrompida.")
             return completo
 
-    def _vigiar(self, fim: threading.Event) -> None:
-        """Enquanto o Stark fala: se ouvir "Stark", para a fala e guarda o que vier depois como pedido."""
+    def _segurar_fala(self) -> None:
+        estado.captando = True
+        voz.pausa.set()
+
+    @staticmethod
+    def _soltar_fala() -> None:
+        estado.captando = False
+        voz.pausa.clear()
+
+    def _vigiar(self, fim: threading.Event, falado: str) -> None:
+        """Enquanto o Stark fala: se alguém falar por cima, ele se cala na hora e escuta.
+
+        Se era um pedido ou uma correção, larga a resposta e atende. Se era só um "aham", barulho ou o eco
+        dele mesmo, continua de onde parou.
+        """
         assert self.ouvido
+        so_pelo_nome = False  # ouviu o próprio eco: está sem fone, então volta a exigir o nome
         while not fim.is_set():
-            audio = self.ouvido.proxima_fala(cancelar=fim, fator=FATOR_DURANTE_FALA)
+            audio = self.ouvido.proxima_fala(
+                cancelar=fim, fator=FATOR_DURANTE_FALA,
+                ao_comecar=None if so_pelo_nome else self._segurar_fala, ao_desistir=self._soltar_fala,
+            )
             if audio is None:
                 return
-            texto = self._transcrever_ate_o_fim(audio)
-            pedido = separar_pedido(texto)
-            if pedido is not None:
+            try:
+                texto = self._transcrever_ate_o_fim(audio)
+                pedido = separar_pedido(texto)
+                if pedido is None and texto and not so_pelo_nome:
+                    if e_eco(texto, falado):
+                        print(f"[ouvido] ouvi a mim mesmo ({texto}); nesta fala só paro pelo nome. Com fone isso não acontece.")
+                        so_pelo_nome = True
+                    elif self._e_resposta(fim, falado) or not SO_ACOMPANHANDO.fullmatch(texto.lower().strip()):
+                        pedido = texto
+                if pedido is None:
+                    continue
                 print(f"[ouvido] interrompeu: {texto}")
-                self.pendente = pedido
+                if not SO_PARAR.fullmatch(pedido.lower().strip()):
+                    self.pendente = pedido
                 self.parar_fala.set()
                 return
+            finally:
+                self._soltar_fala()
+
+    @staticmethod
+    def _e_resposta(fim: threading.Event, falado: str) -> bool:
+        """Um "sim" no meio da fala é só acompanhamento; no fim dela, ou na pergunta que a encerra, é resposta."""
+        falado, ditas = " ".join(falado.split()), voz.locutor.ditas
+        return fim.is_set() or (falado.endswith("?") and bool(ditas) and falado.endswith(ditas[-1]))
 
     def _transcrever_ate_o_fim(self, audio) -> str:
         """Transcreve; se a frase parou no meio, espera o resto."""
@@ -196,7 +249,8 @@ class Assistente:
         self.trocas.append(f"{pedido} {resposta}")
         self.ouvido.assunto = " ".join(self.trocas)
         vocabulario.acompanhar(self.ouvido.assunto, getattr(self.cerebro, "modelo", None))
-        self.falar(resposta, vigiar=True)
+        if not self.falar(resposta, vigiar=True):
+            self.cerebro.cortada = " ".join(voz.locutor.ditas)
         self.conversa_ate = time.time() + JANELA_DE_CONVERSA
 
     def pedir_e_atender(self, pedido: str) -> None:

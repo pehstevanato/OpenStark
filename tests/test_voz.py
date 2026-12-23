@@ -166,7 +166,7 @@ def test_dizer_stark_no_meio_da_fala_interrompe_e_guarda_o_pedido(monkeypatch):
     monkeypatch.setenv("STARK_INTERROMPER", "1")
     fala_longa(monkeypatch, [])
     a = Assistente(cerebro=None)
-    a.ouvido = OuvidoFalso(["um eco qualquer da própria voz", "Hey Stark, para e me diz as horas"])
+    a.ouvido = OuvidoFalso(["aham", "Hey Stark, para e me diz as horas"])
     inicio = time.perf_counter()
     assert a.falar("Uma resposta bem comprida...", vigiar=True) is False
     assert time.perf_counter() - inicio < 1.5
@@ -174,11 +174,74 @@ def test_dizer_stark_no_meio_da_fala_interrompe_e_guarda_o_pedido(monkeypatch):
     assert a.ouvido.fatores[0] > 1, "durante a fala ele tem que exigir voz mais alta que o eco"
 
 
-def test_eco_sem_o_nome_nao_interrompe(monkeypatch):
+def test_falar_por_cima_interrompe_sem_dizer_o_nome(monkeypatch):
     fala_longa(monkeypatch, [])
     a = Assistente(cerebro=None)
-    a.ouvido = OuvidoFalso(["então, a previsão para amanhã é de sol"])
-    assert a.falar("Resposta.", vigiar=True) is True and a.pendente is None
+    a.ouvido = OuvidoFalso(["não, eu quis dizer amanhã"])
+    assert a.falar("Hoje vai chover o dia todo.", vigiar=True) is False
+    assert a.pendente == "não, eu quis dizer amanhã" and not voz.pausa.is_set()
+
+
+def test_eco_nao_interrompe_e_depois_so_o_nome_vale(monkeypatch):
+    fala_longa(monkeypatch, [])
+    a = Assistente(cerebro=None)
+    a.ouvido = OuvidoFalso(["a previsão para amanhã é de sol", "outra coisa qualquer que ele ouviu"])
+    assert a.falar("Então, a previsão para amanhã é de sol.", vigiar=True) is True and a.pendente is None
+
+
+def test_correcao_com_palavras_da_resposta_nao_e_eco():
+    resposta = "Então vou dar dicas que servem pra vários campeões. É só não ficar agrupado."
+    assert not assistente.e_eco("Não é vários, é vários,", resposta)
+    assert assistente.e_eco("vou dar dicas que servem pra vários", resposta)
+
+
+@pytest.mark.parametrize("fala", ["Aham.", "Uhum, sei.", "Tá, entendi.", ""])
+def test_acompanhar_nao_interrompe(monkeypatch, fala):
+    fala_longa(monkeypatch, [])
+    a = Assistente(cerebro=None)
+    a.ouvido = OuvidoFalso([fala])
+    assert a.falar("Uma explicação comprida.", vigiar=True) is True
+    assert a.pendente is None and not voz.pausa.is_set()
+
+
+def test_sim_para_a_pergunta_final_e_resposta(monkeypatch):
+    fala_longa(monkeypatch, [])
+    monkeypatch.setattr(voz.locutor, "ditas", ["Quer que eu desligue o PC?"])
+    a = Assistente(cerebro=None)
+    a.ouvido = OuvidoFalso(["Sim."])
+    assert a.falar("Já está tarde. Quer que eu desligue o PC?", vigiar=True) is False and a.pendente == "Sim."
+
+
+@pytest.mark.parametrize("fala", ["Para, para.", "Stark, chega!", "Espera aí"])
+def test_mandar_calar_so_para(monkeypatch, fala):
+    fala_longa(monkeypatch, [])
+    a = Assistente(cerebro=None)
+    a.ouvido = OuvidoFalso([fala])
+    assert a.falar("Uma explicação comprida.", vigiar=True) is False and a.pendente is None
+
+
+def test_pausa_congela_a_fala_e_continua(monkeypatch):
+    import sys
+    import types
+
+    escritos = []
+
+    class Saida:
+        def __init__(self, **_): ...
+        def __enter__(self): return self
+        def __exit__(self, *_): ...
+        def abort(self): ...
+        def write(self, bloco): escritos.append(len(bloco))
+
+    monkeypatch.setitem(sys.modules, "sounddevice", types.SimpleNamespace(OutputStream=Saida))
+    voz.pausa.set()
+    fio = threading.Thread(target=voz.tocar, args=(np.zeros(voz.BLOCO * 3), 24000, threading.Event()))
+    fio.start()
+    time.sleep(0.1)
+    assert escritos == []
+    voz.pausa.clear()
+    fio.join(2)
+    assert len(escritos) == 3
 
 
 @pytest.mark.parametrize("fala,falta", [
