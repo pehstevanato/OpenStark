@@ -126,6 +126,15 @@ class Cerebro:
             if self.historico or self.registro:
                 self._carregar_chat(diario.novo_id())
 
+    def trocar_versao(self, nova: str) -> None:
+        """A outra versão começa num chat vazio. Quem reabre um chat antigo continua a conversa com a versão em uso."""
+        with self._sem_resposta_no_meio():
+            if nova == versoes.atual():
+                return
+            versoes.trocar(nova)
+            if self.historico or self.registro:
+                self._carregar_chat(diario.novo_id())
+
     def abrir_chat(self, chat: str) -> None:
         with self._sem_resposta_no_meio():
             if chat != self.chat:
@@ -167,8 +176,9 @@ class Cerebro:
         for troca in trocas[-TROCAS_NA_TELA:]:
             quando = datetime.fromisoformat(troca["quando"])
             hora = quando.strftime("%H:%M" if quando.date() == hoje else "%d/%m %H:%M")
-            self._registrar("voce", troca["voce"], hora=hora)
-            self._registrar("stark", troca["stark"], troca.get("ferramentas"), hora=hora)
+            versao = troca.get("versao", "stark")  # antes de existirem versões, só o Stark respondia
+            self._registrar("voce", troca["voce"], hora=hora, versao=versao)
+            self._registrar("stark", troca["stark"], troca.get("ferramentas"), hora=hora, versao=versao)
         if trocas:
             self._retomada = datetime.fromisoformat(trocas[-1]["quando"])
             diario.marcar_aberto(chat)
@@ -182,6 +192,17 @@ class Cerebro:
             f" As mensagens até {self._retomada:%d/%m/%Y %H:%M} são de antes: depois delas o app foi fechado ou o usuário "
             "estava em outro chat. Lembre delas se o assunto voltar, mas não trate pedidos antigos como pendentes, nem use "
             "um 'sim' de agora para confirmar algo perguntado naquela hora, e busque de novo dados que mudam (hora, clima, notícias)."
+        )
+
+    def _aviso_da_versao(self) -> str:
+        """Sem isso o modelo imita o jeito das respostas que a outra versão deu neste chat."""
+        outras = {m["versao"] for m in self.registro if m["autor"] == "stark"} - {versoes.atual()}
+        if not outras:
+            return ""
+        nomes = " e ".join(sorted(versoes.nome(v) for v in outras))
+        return (
+            f" Neste chat, parte das respostas anteriores foi de {nomes}, com outro jeito de falar. Continue o assunto de onde parou, "
+            f"mas você é {versoes.nome()}: fale só do seu jeito, sem imitar o tom daquelas respostas."
         )
 
     def _aviso_da_interrupcao(self) -> str:
@@ -220,10 +241,10 @@ class Cerebro:
             return texto
 
     def _registrar(self, autor: str, texto: str, ferramentas: list[dict] | None = None, erro: bool = False,
-                   hora: str | None = None) -> None:
+                   hora: str | None = None, versao: str | None = None) -> None:
         self.registro.append(
             {"autor": autor, "texto": texto, "hora": hora or datetime.now().strftime("%H:%M"),
-             "ferramentas": ferramentas or [], "erro": erro}
+             "ferramentas": ferramentas or [], "erro": erro, "versao": versao or versoes.atual()}
         )
         self.registro = self.registro[-200:]
         estado.versao_conversa += 1
@@ -236,7 +257,7 @@ class Cerebro:
         from stark.ferramentas.memoria import resumo_da_memoria
 
         agora = datetime.now()
-        sistema = f"{personalidade()} Agora são {agora:%H:%M} de {agora:%A, %d/%m/%Y}.{resumo_da_memoria()}{self._aviso_da_retomada()}"
+        sistema = f"{personalidade()} Agora são {agora:%H:%M} de {agora:%A, %d/%m/%Y}.{resumo_da_memoria()}{self._aviso_da_retomada()}{self._aviso_da_versao()}"
         if por_voz:
             sistema += AVISO_DE_VOZ
         sistema += self._aviso_da_interrupcao()

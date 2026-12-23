@@ -132,7 +132,9 @@ function prepararVersoes() {
   const avisar = (acao) => async () => {
     try { await acao(); } catch (erro) { $('config-aviso').textContent = erro.message; }
   };
-  $('btn-versao').addEventListener('click', avisar(proximaVersao));
+  $('btn-versao').addEventListener('click', async () => {
+    try { await proximaVersao(); } catch (erro) { avisarNosChats(erro.message); }
+  });
   $('voz-padrao').addEventListener('click', avisar(async () => {
     await api('/versoes/voz', { method: 'POST' });
     await preencherConfig();
@@ -246,7 +248,7 @@ function desenharMensagem(m) {
     fragmento.append(linha);
   }
   const bloco = criar('div', `msg ${m.autor}${m.erro ? ' erro' : ''}`);
-  bloco.append(criar('div', 'quem', `${m.autor === 'voce' ? 'VOCÊ' : nome.toUpperCase()} · ${m.hora}`));
+  bloco.append(criar('div', 'quem', `${m.autor === 'voce' ? 'VOCÊ' : (m.nome || nome).toUpperCase()} · ${m.hora}`));
   bloco.append(criar('div', 'texto', m.texto));
   fragmento.append(bloco);
   return fragmento;
@@ -341,10 +343,14 @@ async function mudarChats(caminho, metodo, fechar = false, corpo) {
     await carregarConversa();
     if (fechar) { mostrarChats(false); $('msg').focus(); }
   } catch (erro) {
-    mostrarChats(true);
-    $('aviso-chats').textContent = erro.message;
-    setTimeout(() => { $('aviso-chats').textContent = ''; }, 5000);
+    avisarNosChats(erro.message);
   }
+}
+
+function avisarNosChats(texto) {
+  mostrarChats(true);
+  $('aviso-chats').textContent = texto;
+  setTimeout(() => { $('aviso-chats').textContent = ''; }, 5000);
 }
 
 function mostrarChats(abrir) {
@@ -454,7 +460,7 @@ async function preencherConfig() {
     const botao = criar('button', '', opcao.nome);
     botao.type = 'button';
     botao.setAttribute('aria-pressed', String(opcao.id === v.atual));
-    botao.addEventListener('click', () => trocarVersao(opcao.id));
+    botao.addEventListener('click', () => trocarVersao(opcao.id).catch((erro) => { $('config-aviso').textContent = erro.message; }));
     return botao;
   }));
   $('form-config').NOME_VERSAO.value = v.versoes.find((opcao) => opcao.id === v.atual).nome;

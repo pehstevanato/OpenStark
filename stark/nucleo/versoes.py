@@ -63,7 +63,7 @@ def atual() -> str:
 
 
 def nome(versao: str | None = None) -> str:
-    versao = versao or atual()
+    versao = versao if versao in VERSOES else atual()
     return _ler().get("nomes", {}).get(versao) or VERSOES[versao]["nome"]
 
 

@@ -122,7 +122,7 @@ def esquecer() -> dict:
 
 @app.get("/historico")
 def historico() -> dict:
-    return {"versao": estado.versao_conversa, "mensagens": cerebro.registro}
+    return {"versao": estado.versao_conversa, "mensagens": [{**m, "nome": versoes.nome(m["versao"])} for m in cerebro.registro]}
 
 
 @app.get("/estado")
@@ -335,11 +335,12 @@ def ver_versoes() -> dict:
 
 @app.post("/versoes")
 def trocar_versao(pedido: Versao) -> dict:
+    """Põe outra versão em uso, num chat novo. Os chats anteriores continuam na lista."""
     from stark.fala.assistente import interromper_fala
 
     try:
         interromper_fala()  # não deixa uma versão terminar a frase da outra
-        versoes.trocar(pedido.versao)
+        cerebro.trocar_versao(pedido.versao)
     except ValueError as erro:
         raise HTTPException(status_code=400, detail=str(erro)) from erro
     return versoes.listar()

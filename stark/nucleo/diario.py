@@ -1,7 +1,7 @@
 """Diário das conversas: tudo o que foi dito fica em ~/.stark/conversas.jsonl (só no PC).
 
-É o que deixa o Stark continuar o papo depois de fechar e abrir. Cada linha é uma pergunta com a resposta e
-o chat em que aconteceu. Em ~/.stark/chats.json ficam só o chat aberto e os nomes que o usuário escolheu.
+É o que deixa o Stark continuar o papo depois de fechar e abrir. Cada linha é uma pergunta com a resposta, o
+chat em que aconteceu e a versão que respondeu. Em ~/.stark/chats.json ficam só o chat aberto e os nomes que o usuário escolheu.
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ import threading
 import uuid
 from datetime import datetime
 
+from stark.nucleo import versoes
 from stark.nucleo.arquivos import gravar_inteiro
 from stark.nucleo.config import PASTA_STARK
 
@@ -54,7 +55,7 @@ def _regravar(trocas: list[dict]) -> None:
 
 def anotar(chat: str, voce: str, stark: str, ferramentas: list[dict]) -> None:
     troca = {"quando": datetime.now().isoformat(timespec="seconds"), "chat": chat, "voce": voce, "stark": stark,
-             "ferramentas": ferramentas}
+             "ferramentas": ferramentas, "versao": versoes.atual()}
     try:
         with _trava:
             PASTA_STARK.mkdir(exist_ok=True)

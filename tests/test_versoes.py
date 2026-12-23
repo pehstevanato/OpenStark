@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+import json
 import os
 
 import pytest
 from fastapi.testclient import TestClient
 
+from conftest import resposta_nvidia
 from stark import cerebro, servidor
 from stark.fala.assistente import separar_pedido
-from stark.nucleo import versoes
+from stark.nucleo import diario, versoes
 from stark.nucleo.config import ARQUIVO_CHAVES
 from stark.nucleo.configuracoes import CAMPOS, salvar_configuracoes
 
@@ -120,3 +122,70 @@ def test_imagem_do_centro():
     assert c.get("/versoes").json()["imagem"] is False, "a imagem é só daquela versão"
     versoes.trocar("rubro")
     assert c.delete("/versoes/imagem").json()["imagem"] is False
+
+
+# --- chats ---
+
+
+@pytest.fixture
+def cerebro_da_tela(monkeypatch, cerebro_falso):
+    """O cérebro que o servidor usa, com um diário vazio e guardando o que foi mandado para o modelo."""
+    def limpar():
+        diario.ARQUIVO_DIARIO.unlink(missing_ok=True)
+        diario.ARQUIVO_CHATS.unlink(missing_ok=True)
+
+    limpar()
+    recebidas = []
+
+    def nvidia(pedido):
+        recebidas.append(json.loads(pedido.content)["messages"])
+        return resposta_nvidia("Ok.")
+
+    c = cerebro_falso(nvidia)
+    c.recebidas = recebidas
+    monkeypatch.setattr(servidor, "cerebro", c)
+    yield c
+    limpar()
+
+
+def test_trocar_de_versao_abre_chat_novo_e_da_para_voltar(cerebro_da_tela):
+    c, cliente = cerebro_da_tela, TestClient(servidor.app)
+    c.responder("vamos falar de futebol")
+    futebol = c.chat
+    cliente.post("/versoes", json={"versao": "rubro"})
+    assert c.chat != futebol and cliente.get("/historico").json()["mensagens"] == []
+    assert [x["id"] for x in cliente.get("/chats").json()["chats"]] == [futebol], "o chat anterior continua na lista"
+
+    c.responder("oi")
+    assert "vamos falar de futebol" not in [m["content"] for m in c.recebidas[-1]]
+    assert "outro jeito de falar" not in c.recebidas[-1][0]["content"]
+
+    assert cliente.post(f"/chats/{futebol}/abrir").status_code == 200
+    c.responder("e o Corinthians?")
+    sistema, *conversa = c.recebidas[-1]
+    assert "vamos falar de futebol" in [m["content"] for m in conversa]
+    assert "Você é o Rubro" in sistema["content"] and "respostas anteriores foi de Stark" in sistema["content"]
+    respostas = [m["nome"] for m in cliente.get("/historico").json()["mensagens"] if m["autor"] == "stark"]
+    assert respostas == ["Stark", "Rubro"]
+
+
+def test_quem_respondeu_continua_marcado_ao_reabrir(cerebro_da_tela, cerebro_falso):
+    versoes.trocar("rubro")
+    cerebro_da_tela.responder("oi")
+    versoes.trocar("stark")
+    novo = cerebro_falso(lambda p: resposta_nvidia())
+    novo.retomar()
+    assert [m["versao"] for m in novo.registro] == ["rubro", "rubro"]
+
+
+def test_escolher_a_mesma_versao_nao_muda_de_chat(cerebro_da_tela):
+    cerebro_da_tela.responder("oi")
+    chat = cerebro_da_tela.chat
+    TestClient(servidor.app).post("/versoes", json={"versao": "stark"})
+    assert cerebro_da_tela.chat == chat
+
+
+def test_trocar_de_versao_no_meio_da_resposta_avisa(cerebro_da_tela):
+    with cerebro_da_tela._trava:
+        assert TestClient(servidor.app).post("/versoes", json={"versao": "rubro"}).status_code == 409
+    assert versoes.atual() == "stark"
