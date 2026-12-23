@@ -300,24 +300,44 @@ def abrir_site(endereco: str) -> str:
     "atual ou que você não saiba com certeza: notícias, preços, cotações, resultados de jogos, horários, "
     "eventos, lançamentos, pessoas e números em geral. Use também por conta própria, sem o usuário pedir, quando ele "
     "citar algo específico que você não conhece bem (um caso, um bicho ou pessoa famosa, um meme, um jogo, um lugar, "
-    "um produto): pesquise para entrar no assunto antes de comentar.",
-    consulta=("string", "O que pesquisar, de preferência em português", True),
+    "um produto): pesquise para entrar no assunto antes de comentar. Para dicas e personagens de jogos, pesquise sempre.",
+    consulta=("string", "O nome certo mais o assunto, de preferência em português, ex.: 'como jogar contra Yasuo League of Legends'", True),
     noticias=("boolean", "true para buscar só notícias recentes", False),
 )
 def pesquisar_na_web(consulta: str, noticias: bool = False) -> str:
     from ddgs import DDGS
+    from ddgs.exceptions import DDGSException
 
-    buscador = DDGS()
+    def buscar(regiao: str) -> list[dict]:
+        busca = DDGS().news if noticias else DDGS().text
+        try:
+            return list(busca(consulta, region=regiao, max_results=6) or [])
+        except DDGSException as erro:
+            if "no results" in str(erro).lower():  # o ddgs avisa "nada encontrado" com um erro
+                return []
+            raise
+
+    try:
+        resultados = buscar("br-pt")
+    except DDGSException as erro:  # buscador ocupado ou fora do ar: a segunda tentativa costuma passar
+        print(f"[pesquisa] falhou, tentando de novo: {erro}")
+        resultados = []
+    try:
+        resultados = resultados or buscar("wt-wt")
+    except DDGSException as erro:
+        print(f"[pesquisa] falhou de novo: {erro}")
+        return ("Erro: o buscador não respondeu, então nada foi pesquisado. Diga que a pesquisa falhou agora e ajude com o que você "
+                "já sabe. Não diga que procurou e não achou, nem que a coisa não existe.")
     if noticias:
-        resultados = buscador.news(consulta, region="br-pt", max_results=6)
         itens = [f"{r.get('date', '')[:10]} · {r.get('source', '')}: {r['title']}\n{r.get('body', '')}\n{r.get('url', '')}" for r in resultados]
     else:
-        resultados = buscador.text(consulta, region="br-pt", max_results=6)
         itens = [f"{r['title']}\n{r['body']}\n{r['href']}" for r in resultados]
     if not itens:
-        return "A pesquisa não trouxe resultados. Diga ao usuário que não encontrou, sem inventar."
+        return ("A pesquisa não trouxe resultados para essa consulta. Isso não prova que a coisa não existe: tente mais uma vez com outras "
+                "palavras ou diga que não encontrou, sem inventar.")
     hoje = datetime.now().strftime("%d/%m/%Y")
-    return f"Resultados da pesquisa (hoje é {hoje}):\n\n" + "\n\n".join(itens)
+    return (f"Resultados da pesquisa (hoje é {hoje}). Eles são mais novos do que o que você sabe de memória: se discordarem, "
+            "valem os resultados.\n\n") + "\n\n".join(itens)
 
 
 # Ferramentas que ficam em outros arquivos (registram-se ao serem importadas)

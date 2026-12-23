@@ -92,3 +92,26 @@ def test_vozes_extras_do_edge_disponiveis(nome):
     except Exception as erro:
         pytest.skip(f"{nome} não está disponível no Edge gratuito: {erro}")
     assert len(audio) > 0
+
+
+@pytest.mark.parametrize("pedido", [
+    "É Miss Fortune, eu já falei, cara, não tem outro nome.",
+    "Quero dicas melhores pra jogar contra a Miss Fortune no LoL. Pode pesquisar.",
+    "Você conhece o jogo Hollow Knight Silksong? Como derroto a Lace?",
+])
+def test_pesquisa_de_verdade_antes_de_negar(pedido):
+    """O caso real: depois de uma pesquisa inventada no histórico, ele repetia que a campeã não existia."""
+    from stark.cerebro import Cerebro
+
+    c = Cerebro()
+    c.escolher_modelo()
+    c.historico = [
+        {"role": "user", "content": "Estou jogando LoL e queria dicas para jogar contra Miss Fortune."},
+        {"role": "assistant", "content": "Pesquisei e não achei nada sobre Miss Fortune no League of Legends. Qual é o nome certo?"},
+    ]
+    inicio = time.perf_counter()
+    texto = c.responder(pedido)
+    usadas = c.registro[-1]["ferramentas"]
+    print(f"{time.perf_counter() - inicio:.1f} s · {usadas} -> {texto!r}")
+    assert [u for u in usadas if u["nome"] == "pesquisar_na_web" and u["ok"]], "respondeu sem pesquisar"
+    assert "não existe" not in texto and "não achei" not in texto, texto

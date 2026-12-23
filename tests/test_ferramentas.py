@@ -42,3 +42,37 @@ def test_overlay_sem_janela_avisa():
 
 def test_argumento_quebrado_vira_texto_e_nao_derruba():
     assert isinstance(executar("ver_clima", "{isso não é json"), str)
+
+
+def _ddgs_falso(monkeypatch, *respostas):
+    """Cada busca consome uma resposta: uma lista de resultados ou um erro."""
+    import ddgs
+
+    fila, regioes = list(respostas), []
+
+    class Falso:
+        def text(self, consulta, region, max_results):
+            regioes.append(region)
+            r = fila.pop(0)
+            if isinstance(r, Exception):
+                raise r
+            return r
+
+    monkeypatch.setattr(ddgs, "DDGS", Falso)
+    return regioes
+
+
+def test_pesquisa_tenta_de_novo_e_separa_falha_de_nada_encontrado(monkeypatch):
+    from ddgs.exceptions import DDGSException, RatelimitException
+
+    achado = [{"title": "Miss Fortune", "body": "Atiradora", "href": "https://exemplo.com"}]
+    assert _ddgs_falso(monkeypatch, RatelimitException("ocupado"), achado) == []
+    assert "Atiradora" in executar("pesquisar_na_web", '{"consulta": "Miss Fortune"}')
+
+    regioes = _ddgs_falso(monkeypatch, DDGSException("No results found."), DDGSException("No results found."))
+    assert "não prova que a coisa não existe" in executar("pesquisar_na_web", '{"consulta": "xyz"}')
+    assert regioes == ["br-pt", "wt-wt"]
+
+    _ddgs_falso(monkeypatch, RatelimitException("ocupado"), RatelimitException("ocupado"))
+    falha = executar("pesquisar_na_web", '{"consulta": "Miss Fortune"}')
+    assert falha.startswith("Erro") and "o buscador não respondeu" in falha

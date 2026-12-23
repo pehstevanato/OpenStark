@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import threading
@@ -15,7 +16,7 @@ from stark.nucleo import diario, versoes
 from stark.nucleo.config import MODELOS_CANDIDATOS, MODELOS_RESERVA, URL_NVIDIA, modelo_atual
 from stark.nucleo.estado import estado
 from stark.ferramentas import conversas
-from stark.ferramentas.base import esquemas, executar
+from stark.ferramentas.base import esquemas, executar, sem_acentos
 
 JEITO_STARK = (
     "Seu jeito é o de um gênio inventor bilionário: autoconfiante a ponto de beirar a arrogância, sem nunca ser grosseiro; "
@@ -34,7 +35,7 @@ PERSONALIDADE = (
     "Não diga o seu próprio nome nas respostas (dizer '{nome}' interrompe a sua fala). "
     "Nunca diga que é Nemotron, NVIDIA ou qualquer modelo de IA; se perguntarem, você é o {nome}. "
     "Você tem ferramentas: use-as sempre que o pedido precisar de dados reais ou de uma ação no PC. "
-    "Converse de verdade: reaja ao que o usuário disse como um amigo reagiria, dê opinião, e de vez em quando devolva uma pergunta ou puxe o assunto em vez de só responder e calar. Se ele citar algo específico que você não conhece bem ou não tem certeza (um caso, uma notícia, uma pessoa ou bicho famoso, um meme, um jogo, um lugar, um produto, algo recente), pesquise na web na hora, sem ele pedir e sem perguntar 'o que é isso?'; leia o que achou e só então comente, como quem já está por dentro. Se a mensagem for curta, solta ou parecer não fazer sentido (gíria, meme, nome, número), pesquise o texto inteiro antes de dizer que não entendeu; se mesmo assim não ficar claro, conte o que achou e pergunte do jeito de amigo, sem dizer só 'não entendi'. Para acontecimentos recentes use a busca de notícias. Nunca finja que conhece: se a pesquisa não trouxer nada, diga isso naturalmente. Se o assunto for triste ou grave (um bicho ou pessoa que sofreu, uma perda), nada de piada: trate com cuidado. Regra de ouro: nunca tire um dado do nada. Clima e chuva vêm de ver_clima; agenda de ver_agenda; "
+    "Converse de verdade: reaja ao que o usuário disse como um amigo reagiria, dê opinião, e de vez em quando devolva uma pergunta ou puxe o assunto em vez de só responder e calar. Se ele citar algo específico que você não conhece bem ou não tem certeza (um caso, uma notícia, uma pessoa ou bicho famoso, um meme, um jogo, um lugar, um produto, algo recente), pesquise na web na hora, sem ele pedir e sem perguntar 'o que é isso?'; leia o que achou e só então comente, como quem já está por dentro. Se a mensagem for curta, solta ou parecer não fazer sentido (gíria, meme, nome, número), pesquise o texto inteiro antes de dizer que não entendeu; se mesmo assim não ficar claro, conte o que achou e pergunte do jeito de amigo, sem dizer só 'não entendi'. Dicas, builds, regras e personagens de jogos mudam toda hora: pesquise antes de responder. Na consulta junte o nome e o assunto da conversa (o jogo, o filme, a cidade), não só a última frase. Só diga que pesquisou se usou pesquisar_na_web nesta resposta: o que você disse antes não conta. Não achar algo não prova que ele não existe: se o usuário diz que existe, acredite nele e pesquise de outro jeito. Para acontecimentos recentes use a busca de notícias. Nunca finja que conhece: se a pesquisa não trouxer nada, diga isso naturalmente. Se o assunto for triste ou grave (um bicho ou pessoa que sofreu, uma perda), nada de piada: trate com cuidado. Regra de ouro: nunca tire um dado do nada. Clima e chuva vêm de ver_clima; agenda de ver_agenda; "
     "e-mails de ver_emails; qualquer outro fato atual ou que você não tenha certeza (notícias, preços, placares, "
     "horários, datas de eventos, números) vem de pesquisar_na_web. Se a ferramenta não trouxer a resposta, "
     "diga que não encontrou em vez de chutar. "
@@ -59,6 +60,24 @@ AVISO_DE_VOZ = (
     "quis dizer, sem comentar o erro. Letras soltas são ele soletrando um nome: junte as letras e use esse nome dali em diante. "
     "Se for pesquisar, pesquise o nome corrigido. Só se nem assim der para entender, pergunte de forma específica o que faltou."
 )
+
+# Rodada extra para quando ele ia negar, prometer ou inventar uma pesquisa (veja falta_pesquisar).
+AVISO_PESQUISE = (
+    " Antes de responder, consulte uma ferramenta agora. Para qualquer assunto do mundo (jogo, pessoa, lugar, produto, notícia), use "
+    "pesquisar_na_web com o nome certo mais o assunto da conversa. Use as outras só se a pergunta for sobre a vida do próprio usuário, "
+    "o clima ou conversas antigas de vocês."
+)
+PEDIDO_DE_CONSULTA = (
+    "Escreva só o texto que você digitaria num buscador para responder à minha última mensagem: o nome certo mais o assunto da conversa, "
+    "em até dez palavras, sem aspas e sem explicação. Se for sobre a minha vida pessoal, ou se não houver o que pesquisar, escreva só NADA."
+)
+# Quando ele pesquisa e mesmo assim nega (veja negou_depois_de_pesquisar)
+PEDIDO_DE_RELEITURA = (
+    "Antes de eu ouvir, confira a sua resposta com os resultados da pesquisa acima. A sua memória pode estar velha: se os resultados "
+    "tratam como existente ou já lançado o que você negou, responda de novo com o que eles dizem. Se eles confirmam, repita a resposta. "
+    "Escreva só a resposta final, sem comentar esta conferida."
+)
+FERRAMENTAS_DE_CONSULTA = ("pesquisar_na_web", "buscar_conversas", "listar_memoria", "ver_emails", "ver_agenda", "ver_clima")
 
 LIMITE_HISTORICO = 20  # últimas mensagens enviadas ao modelo, para não crescer sem fim
 TROCAS_NA_TELA = 100  # quantas perguntas e respostas aparecem ao abrir um chat
@@ -87,6 +106,7 @@ class Cerebro:
         self.cliente = httpx.Client(base_url=URL_NVIDIA, timeout=httpx.Timeout(45, connect=10))
         self.usar_ferramentas = True  # desliga sozinho se o modelo não aceitar ferramentas
         self.modelo = None  # troca para um modelo reserva se o principal não existir mais
+        self.usar_exigencia = True  # dá para obrigar o modelo a usar uma ferramenta; desliga se ele recusar
         self.usar_extras = True  # ajustes por modelo (desligar o "pensar"); some se o modelo recusar
         self._modelos_fora: set[str] = set()  # modelos que a NVIDIA tirou do ar (404/410)
         self._modelo_escolhido = threading.Event()  # desligado só enquanto o teste dos modelos roda
@@ -140,7 +160,10 @@ class Cerebro:
         trocas = diario.ler(chat)
         hoje = datetime.now().date()
         for troca in trocas[-LIMITE_HISTORICO // 2:]:
-            self.historico += [{"role": "user", "content": troca["voce"]}, {"role": "assistant", "content": troca["stark"]}]
+            # Uma pesquisa que não aconteceu, se ficar no histórico, é imitada nas respostas seguintes.
+            inventou = falta_pesquisar(troca["voce"], troca["stark"], troca.get("ferramentas") or [])
+            self.historico += [{"role": "user", "content": troca["voce"]},
+                               {"role": "assistant", "content": "Ainda não pesquisei isso." if inventou else troca["stark"]}]
         for troca in trocas[-TROCAS_NA_TELA:]:
             quando = datetime.fromisoformat(troca["quando"])
             hora = quando.strftime("%H:%M" if quando.date() == hoje else "%d/%m %H:%M")
@@ -224,11 +247,25 @@ class Cerebro:
         ]
 
         # O modelo pode pedir ferramentas; executamos e devolvemos o resultado até ele responder em texto.
+        conferida = False
         for _ in range(MAXIMO_RODADAS):
             resposta = self._chamar_modelo(chave, mensagens)
             chamadas = resposta.get("tool_calls") or []
+            texto = limpar_resposta(resposta.get("content") or "")
+            if not chamadas and not conferida and falta_pesquisar(mensagem, texto, usadas):
+                conferida = True
+                print(f"[cérebro] ia responder sem pesquisar: {texto[:120]!r}")
+                chamadas = self._exigir_pesquisa(chave, mensagens)
+                resposta = {"content": ""}  # a resposta sem pesquisa não entra na conversa
+            elif not chamadas and not conferida and not usadas and pergunta_com_nome(mensagem):
+                conferida = True  # o modelo pode estar desatualizado sem saber: confere antes de afirmar
+                chamadas = self._montar_pesquisa(chave, mensagens)
+                if chamadas:
+                    print(f"[cérebro] conferindo na web antes de responder: {texto[:120]!r}")
+                    resposta = {"content": ""}
             if not chamadas:
-                texto = limpar_resposta(resposta.get("content") or "")
+                if negou_depois_de_pesquisar(texto, usadas):
+                    texto = self._reler_pesquisa(chave, mensagens, texto)
                 if not texto:
                     texto = "Deu um branco aqui. Pode repetir?"
                 break
@@ -248,6 +285,44 @@ class Cerebro:
         # No histórico fica só a conversa (pergunta e resposta), sem os detalhes das ferramentas.
         self.historico += [{"role": "user", "content": mensagem}, {"role": "assistant", "content": texto}]
         return texto
+
+    def _exigir_pesquisa(self, chave: str, mensagens: list[dict]) -> list[dict]:
+        """Obriga o modelo a consultar algo. Se ele não obedecer, pede só a consulta e o próprio Stark pesquisa."""
+        sistema = {"role": "system", "content": mensagens[0]["content"] + AVISO_PESQUISE}
+        if self.usar_ferramentas:
+            try:
+                resposta = self._chamar_modelo(chave, [sistema, *mensagens[1:]], exigir=FERRAMENTAS_DE_CONSULTA)
+            except RuntimeError as erro:
+                print(f"[cérebro] a rodada de pesquisa falhou: {erro}")
+            else:
+                chamadas = [c for c in resposta.get("tool_calls") or [] if c["function"]["name"] in FERRAMENTAS_DE_CONSULTA]
+                if chamadas:
+                    return chamadas
+        return self._montar_pesquisa(chave, mensagens)
+
+    def _reler_pesquisa(self, chave: str, mensagens: list[dict], texto: str) -> str:
+        """O modelo às vezes ignora o que achou e responde pela memória ("ainda não saiu"). Uma conferida só."""
+        print(f"[cérebro] negou depois de pesquisar, relendo os resultados: {texto[:120]!r}")
+        conversa = [*mensagens, {"role": "assistant", "content": texto}, {"role": "user", "content": PEDIDO_DE_RELEITURA}]
+        try:
+            return limpar_resposta(self._chamar_modelo(chave, conversa, exigir=()).get("content") or "") or texto
+        except RuntimeError as erro:
+            print(f"[cérebro] não consegui reler: {erro}")
+            return texto
+
+    def _montar_pesquisa(self, chave: str, mensagens: list[dict]) -> list[dict]:
+        """O modelo só escreve a consulta (ou NADA, se for assunto pessoal ou papo); quem pesquisa é o Stark."""
+        try:
+            resposta = self._chamar_modelo(chave, [*mensagens, {"role": "user", "content": PEDIDO_DE_CONSULTA}], exigir=())
+        except RuntimeError as erro:
+            print(f"[cérebro] não consegui montar a pesquisa: {erro}")
+            return []
+        linhas = limpar_resposta(resposta.get("content") or "").splitlines()
+        consulta = linhas[0].strip(" \"'.")[:150] if linhas else ""
+        if not consulta or consulta.upper().startswith("NADA"):
+            return []
+        return [{"id": "pesquisa1", "type": "function",
+                 "function": {"name": "pesquisar_na_web", "arguments": json.dumps({"consulta": consulta}, ensure_ascii=False)}}]
 
     def escolher_modelo(self) -> None:
         """Testa os modelos candidatos ao mesmo tempo e fica com o primeiro que responder.
@@ -295,28 +370,35 @@ class Cerebro:
         if escolhido is None:
             print("[cérebro] nenhum modelo candidato respondeu; fico com o padrão e tento os reservas se precisar.")
 
-    def _chamar_modelo(self, chave: str, mensagens: list[dict]) -> dict:
+    def _chamar_modelo(self, chave: str, mensagens: list[dict], exigir: tuple[str, ...] | None = None) -> dict:
+        """exigir: nomes das únicas ferramentas oferecidas, com uso obrigatório. Vazio = sem ferramentas."""
         # Logo ao abrir, o modelo padrão pode ser justamente um que está travado: espera a escolha terminar.
         self._modelo_escolhido.wait(timeout=30)
         modelo = self.modelo or modelo_atual()
         corpo = {"model": modelo, "messages": mensagens, "temperature": 0.6, "max_tokens": 400}
         if self.usar_extras:
             corpo.update(ajustes_do_modelo(modelo))
-        if self.usar_ferramentas:
-            corpo["tools"] = esquemas()
+        if self.usar_ferramentas and exigir != ():
+            corpo["tools"] = [e for e in esquemas() if exigir is None or e["function"]["name"] in exigir]
+            if exigir and self.usar_exigencia:
+                corpo["tool_choice"] = "required"
         try:
             resposta = self.cliente.post("/chat/completions", headers={"Authorization": f"Bearer {chave}"}, json=corpo)
         except httpx.HTTPError as erro:
             raise RuntimeError(f"Não consegui falar com a NVIDIA: {erro}") from erro
 
+        if resposta.status_code == 400 and "tool_choice" in corpo:
+            print(f"[cérebro] o modelo não aceita ferramenta obrigatória: {resposta.text[:200]}")
+            self.usar_exigencia = False
+            return self._chamar_modelo(chave, mensagens, exigir)
         if resposta.status_code == 400 and self.usar_extras and ("chat_template_kwargs" in corpo or "reasoning_effort" in corpo):
             print(f"[cérebro] o modelo recusou o ajuste de raciocínio: {resposta.text[:200]}")
             self.usar_extras = False
-            return self._chamar_modelo(chave, mensagens)
-        if resposta.status_code == 400 and self.usar_ferramentas:
+            return self._chamar_modelo(chave, mensagens, exigir)
+        if resposta.status_code == 400 and "tools" in corpo:
             print("[cérebro] este modelo não aceitou ferramentas; seguindo só com conversa.")
             self.usar_ferramentas = False
-            return self._chamar_modelo(chave, mensagens)
+            return self._chamar_modelo(chave, mensagens, exigir)
         if resposta.status_code in (404, 410):
             # 404/410: o modelo saiu do ar na NVIDIA. Tenta o próximo que ainda não foi testado.
             self._modelos_fora.add(modelo)
@@ -326,7 +408,7 @@ class Cerebro:
                 print(f"[cérebro] usando {proximo}.")
                 self.modelo = proximo
                 self.usar_extras = True
-                return self._chamar_modelo(chave, mensagens)
+                return self._chamar_modelo(chave, mensagens, exigir)
         if resposta.status_code != 200:
             raise RuntimeError(ERROS.get(resposta.status_code, f"A NVIDIA respondeu com erro {resposta.status_code}."))
         dados = resposta.json()
@@ -356,6 +438,50 @@ class Cerebro:
                 if preferido in m:
                     return m
         return None  # melhor avisar do que escolher um modelo que não conversa
+
+
+# Tudo sem acento e em minúsculas, como sai de sem_acentos().
+PEDIU_PESQUISA = re.compile(r"\bpesquis(a|e|ar|ou|asse)\b|\b(procur|busc)\w+ (isso )?(na|pela) (internet|web)\b|\bdesconectad|\bsem internet\b")
+SEM_PESQUISAR = re.compile(
+    # diz que pesquisou, ou promete pesquisar
+    r"\b(pesquisei|procurei|busquei|pesquisando|pesquiso)\b"
+    r"|\b(vou|deixa eu|deixe eu|posso|quer que eu) (\w+ )?(pesquis|procur|busc|dar uma (olhad|pesquisad|procurad|buscad))"
+    r"|\bdei uma (olhad|pesquisad|procurad|buscad)"
+    # nega, ou diz que não conhece
+    r"|\bnao (\w+ )?(achei|encontrei|existe|existem|conheco|reconheco|entendi|localizei)\b"
+    r"|\bnao (\w+ )?(sei|faco ideia) (de )?(quem|o que|que|qual)\b|\bnao (tenho|ha|consta|vi) (\w+ )?(informac|registro|dados|nada|acesso a)"
+    r"|\b(nao|nem) (saiu|foi lancad|esta disponivel|tem (nada|informac|registro|dados))|\b(se confundi|confundindo)"
+    r"|\bnunca ouvi falar\b|\bdesconheco\b|\binexistente\b"
+)
+
+
+def falta_pesquisar(mensagem: str, resposta: str, usadas: list[dict]) -> bool:
+    """O modelo às vezes diz "pesquisei e não achei" sem ter pesquisado. Só o registro de ferramentas diz a verdade."""
+    if any(u["nome"] != "lembrar_sobre_mim" for u in usadas):
+        return False
+    if PEDIU_PESQUISA.search(sem_acentos(mensagem).lower()):
+        return True
+    return len(mensagem.split()) > 1 and bool(SEM_PESQUISAR.search(sem_acentos(resposta).lower()))
+
+
+NEGOU = re.compile(
+    r"\b(nao|nem) (\w+ )?(existe|existem|saiu|sairam|foi (lancad|anunciad)\w*|esta disponivel)\b"
+    r"|\bquando (\w+ ){0,2}(lancar|sair)\b|\bvazamentos?\b"
+)
+
+
+def negou_depois_de_pesquisar(resposta: str, usadas: list[dict]) -> bool:
+    pesquisou = any(u["nome"] == "pesquisar_na_web" and u["ok"] for u in usadas)
+    return pesquisou and bool(NEGOU.search(sem_acentos(resposta).lower()))
+
+
+PERGUNTA = re.compile(r"\?|\b(como|quem|qual|quais|quando|onde|quanto|quantos|por que|o que|dicas?|conhece|sabe|explica|me (fala|conta|diz))\b")
+NOME_NO_MEIO = re.compile(r"(?<![.!?…:]\s)(?<=\s)[A-ZÀ-Ý][\wÀ-ÿ]{2,}")  # maiúscula fora do começo da frase
+
+
+def pergunta_com_nome(mensagem: str) -> bool:
+    """Pergunta que cita um nome próprio (jogo, pessoa, produto): o tipo em que o modelo mais erra com convicção."""
+    return bool(PERGUNTA.search(sem_acentos(mensagem).lower()) and NOME_NO_MEIO.search(mensagem))
 
 
 def ajustes_do_modelo(modelo: str) -> dict:

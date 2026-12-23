@@ -17,6 +17,7 @@
 
 ### Correções
 
+- O Stark dizia "pesquisei e não achei" sem ter pesquisado, e até negava coisas que existem. Agora o app confere: se ele for negar, disser que pesquisou ou prometer pesquisar sem ter usado uma ferramenta, a pesquisa é feita antes da resposta. Se o buscador falhar, ele diz que falhou. Vale para todas as versões.
 - O primeiro pedido depois de abrir podia ficar 45 segundos parado e falhar, porque ia para um modelo da NVIDIA travado enquanto o Stark ainda testava qual usar. Agora ele espera a escolha, que termina assim que o primeiro modelo responde.
 - "Starki", como o reconhecimento de fala às vezes escreve, também chama o Stark.
 

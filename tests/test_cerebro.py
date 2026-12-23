@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 
 import httpx
+import pytest
 
 from conftest import resposta_nvidia
 from stark import cerebro as modulo
@@ -214,3 +215,148 @@ def test_avisa_que_veio_por_voz_e_que_foi_interrompido(cerebro_falso):
     assert "reconhecimento de fala" not in sistemas[0] and "falou por cima" not in sistemas[0]
     assert "reconhecimento de fala" in sistemas[1] and "Hoje vai chover" in sistemas[1]
     assert "falou por cima" not in sistemas[2]
+
+
+# --- pesquisar antes de negar ---------------------------------------------------
+
+NEGOU = "Pesquisei e não achei nada específico sobre Miss Fortune no League of Legends. Pode ser um outro jogo."
+PEDIDO = "É Miss Fortune, eu já falei, cara, não tem outro nome."
+
+
+def _pedido_de_ferramenta(nome: str, **argumentos) -> httpx.Response:
+    return httpx.Response(200, json={"choices": [{"message": {"role": "assistant", "content": "", "tool_calls": [{
+        "id": "c1", "type": "function", "function": {"name": nome, "arguments": json.dumps(argumentos)}}]}}]})
+
+
+@pytest.fixture
+def buscas(monkeypatch):
+    from stark.ferramentas import base
+
+    feitas = []
+    monkeypatch.setitem(base.REGISTRO["pesquisar_na_web"], "funcao",
+                        lambda consulta, noticias=False: feitas.append(consulta) or "Miss Fortune: atiradora do LoL.")
+    return feitas
+
+
+def test_pesquisa_inventada_vira_pesquisa_de_verdade(cerebro_falso, buscas):
+    corpos = []
+
+    def handler(req):
+        corpo = json.loads(req.content)
+        corpos.append(corpo)
+        if corpo["messages"][-1]["role"] == "tool":
+            return resposta_nvidia("Achei: fica atrás dos minions não, que o Q dela quica.")
+        if corpo.get("tool_choice") == "required":
+            return _pedido_de_ferramenta("pesquisar_na_web", consulta="como jogar contra Miss Fortune League of Legends")
+        return resposta_nvidia(NEGOU)
+
+    c = cerebro_falso(handler)
+    assert c.responder(PEDIDO).startswith("Achei")
+    assert buscas == ["como jogar contra Miss Fortune League of Legends"]
+    oferecidas = {f["function"]["name"] for f in corpos[1]["tools"]}
+    assert oferecidas == set(modulo.FERRAMENTAS_DE_CONSULTA), "na rodada obrigatória só entram as que apenas leem"
+    assert NEGOU not in json.dumps(corpos[2], ensure_ascii=False) and NEGOU not in str(c.historico)
+
+
+@pytest.mark.parametrize("releitura,esperado", [("Ele já saiu! Espera a Lace atacar.", "Ele já saiu"), (None, "Silksong ainda não saiu")])
+def test_se_nega_depois_de_pesquisar_rele_os_resultados_uma_vez(cerebro_falso, buscas, releitura, esperado):
+    releituras = []
+
+    def handler(req):
+        mensagens = json.loads(req.content)["messages"]
+        if mensagens[-1]["content"] == modulo.PEDIDO_DE_RELEITURA:
+            releituras.append(mensagens)
+            return resposta_nvidia(releitura) if releitura else httpx.Response(500, json={})
+        if mensagens[-1]["role"] == "tool":
+            return resposta_nvidia("Silksong ainda não saiu, então não existe estratégia oficial.")
+        return _pedido_de_ferramenta("pesquisar_na_web", consulta="Silksong Lace")
+
+    c = cerebro_falso(handler)
+    assert c.responder("Como derroto a Lace no Silksong?").startswith(esperado)
+    assert releituras and any(m["role"] == "tool" for m in releituras[0])
+    assert modulo.PEDIDO_DE_RELEITURA not in str(c.historico)
+
+
+@pytest.mark.parametrize("recusa", ["erro 400", "erro 500", "ignora"])
+def test_se_o_modelo_nao_obedece_o_stark_pesquisa_ele_mesmo(cerebro_falso, buscas, recusa):
+    def handler(req):
+        corpo = json.loads(req.content)
+        ultima = corpo["messages"][-1]
+        if ultima["role"] == "tool":
+            return resposta_nvidia("Agora sim, achei.")
+        if ultima["content"] == modulo.PEDIDO_DE_CONSULTA:
+            assert "tools" not in corpo
+            return resposta_nvidia('"Miss Fortune League of Legends counter"')
+        if "tool_choice" in corpo and recusa != "ignora":
+            return httpx.Response(int(recusa.split()[1]), text="tool_choice")
+        return resposta_nvidia(NEGOU)
+
+    c = cerebro_falso(handler)
+    assert c.responder(PEDIDO) == "Agora sim, achei."
+    assert buscas == ["Miss Fortune League of Legends counter"]
+    assert c.usar_ferramentas, "recusar a obrigação não pode desligar as ferramentas"
+
+
+def test_assunto_pessoal_nao_vai_para_o_buscador(cerebro_falso, buscas):
+    def handler(req):
+        ultima = json.loads(req.content)["messages"][-1]["content"]
+        return resposta_nvidia("NADA" if ultima == modulo.PEDIDO_DE_CONSULTA else "Não sei quem é a sua tia, me conta.")
+
+    assert cerebro_falso(handler).responder("quem é a minha tia?") == "Não sei quem é a sua tia, me conta."
+    assert buscas == []
+
+
+@pytest.mark.parametrize("mensagem, resposta, falta", [
+    (PEDIDO, NEGOU, True),
+    ("como jogo contra o Loki?", "Esse campeão não existe no jogo.", True),
+    ("me fala do Loki", "Vou pesquisar builds para te dar algo mais concreto.", True),
+    ("o que é lucky no low?", "Não entendi nada. Pesquiso ou você explica?", True),
+    ("conhece o filme tal?", "Nunca ouvi falar desse filme.", True),
+    ("você pode pesquisar dicas melhores?", "Fica longe dos minions.", True),
+    ("eu acho que você está desconectado da internet", "Não estou não.", True),
+    ("e o Silksong?", "Silksong ainda não saiu, então não tem nada oficial.", True),
+    ("tudo bem?", "Tudo certo, e você?", False),
+    ("que horas são?", "São nove e meia.", False),
+    ("oi", "Não entendi, repete?", False),
+])
+def test_quando_falta_pesquisar(mensagem, resposta, falta):
+    assert modulo.falta_pesquisar(mensagem, resposta, []) is falta
+    assert not modulo.falta_pesquisar(mensagem, resposta, [{"nome": "pesquisar_na_web"}])
+    assert modulo.falta_pesquisar(mensagem, resposta, [{"nome": "lembrar_sobre_mim"}]) is falta
+
+
+def test_ao_reabrir_a_pesquisa_inventada_nao_volta_para_o_modelo(cerebro_falso):
+    from stark.nucleo import diario
+
+    diario.anotar("chat-inventado", PEDIDO, NEGOU, [])
+    diario.anotar("chat-inventado", "e o Loki?", "Pesquisei e não achei.", [{"nome": "pesquisar_na_web"}])
+    c = cerebro_falso(lambda req: resposta_nvidia())
+    c.abrir_chat("chat-inventado")
+    assert NEGOU not in str(c.historico) and "Pesquisei e não achei." in str(c.historico)
+    assert NEGOU in str(c.registro), "na tela a conversa continua como foi"
+
+
+@pytest.mark.parametrize("consulta, resposta_final, feitas", [
+    ("Lace Hollow Knight Silksong como derrotar", "Achei: espera ela atacar.", ["Lace Hollow Knight Silksong como derrotar"]),
+    ("NADA", "Ela é fácil, só atacar.", []),
+])
+def test_confere_pergunta_com_nome_mesmo_quando_ele_responde_com_certeza(cerebro_falso, buscas, consulta, resposta_final, feitas):
+    def handler(req):
+        ultima = json.loads(req.content)["messages"][-1]
+        if ultima["role"] == "tool":
+            return resposta_nvidia("Achei: espera ela atacar.")
+        return resposta_nvidia(consulta if ultima["content"] == modulo.PEDIDO_DE_CONSULTA else "Ela é fácil, só atacar.")
+
+    assert cerebro_falso(handler).responder("Como derroto a Lace no Silksong?") == resposta_final
+    assert buscas == feitas
+
+
+@pytest.mark.parametrize("mensagem, sim", [
+    ("Você conhece o jogo Hollow Knight Silksong?", True),
+    ("queria umas dicas para jogar contra Miss Fortune", True),
+    ("Tudo bem? Que horas são?", False),
+    ("vou jantar com a Ana hoje", False),
+    ("Como você está?", False),
+])
+def test_pergunta_com_nome(mensagem, sim):
+    assert modulo.pergunta_com_nome(mensagem) is sim
