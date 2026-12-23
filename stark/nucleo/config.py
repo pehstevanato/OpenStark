@@ -53,7 +53,7 @@ NVIDIA_API_KEY=
 # Ouvido
 # STARK_MICROFONE=          (número ou parte do nome; vazio = padrão do Windows)
 # STARK_SENSIBILIDADE=0.01  (aumente se ele dispara com barulho; diminua se não te ouve)
-# STARK_STT_MODELO=base     (small entende melhor, mas é ~4x mais lento)
+# STARK_STT_MODELO=turbo    (small ou base ocupam menos memória, mas entendem bem menos)
 # STARK_VOZ_ATIVA=1         (0 desliga a voz e deixa só o chat)
 """
 

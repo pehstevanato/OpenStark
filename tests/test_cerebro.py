@@ -195,3 +195,19 @@ def test_o_modelo_pode_pesquisar_sozinho_e_comentar(cerebro_falso, monkeypatch):
     assert buscas == ["cachorro Orelha"]
     assert "Orelha" in resposta
     assert "tool" in rodada[1], "o resultado da pesquisa tem que voltar para o modelo antes da resposta"
+
+
+def test_avisa_que_veio_por_voz(cerebro_falso):
+    import json
+
+    sistemas = []
+
+    def handler(pedido):
+        sistemas.append(json.loads(pedido.content)["messages"][0]["content"])
+        return resposta_nvidia("Certo.")
+
+    c = cerebro_falso(handler)
+    c.responder("oi")
+    c.responder("não, amanhã", por_voz=True)
+    assert "reconhecimento de fala" not in sistemas[0]
+    assert "reconhecimento de fala" in sistemas[1]

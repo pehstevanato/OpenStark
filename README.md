@@ -6,7 +6,7 @@ Projeto pessoal, não comercial, inspirado na arquitetura do [Open Ultron](https
 
 ## Recursos
 
-- **Voz em português:** ativação por "Hey Stark" ou só "Stark", reconhecimento de fala local (faster-whisper) e fala em streaming: a primeira frase toca enquanto as outras são geradas. Depois de uma resposta, dá para continuar a conversa por 10 s sem repetir "Stark".
+- **Voz em português:** ativação por "Hey Stark" ou só "Stark", reconhecimento de fala no próprio PC (Whisper large-v3-turbo; nenhum áudio sai dele) e fala em streaming: a primeira frase toca enquanto as outras são geradas. Depois de uma resposta, dá para continuar a conversa por 10 s sem repetir "Stark".
 - **Três motores de voz, todos gratuitos:** Edge (vozes neurais da Microsoft, mais naturais, precisa de internet), Piper (roda no PC, sem internet) e XTTS-v2 (opcional, local, pesado, uso não comercial). Se o Edge ou o XTTS falharem, ele usa o Piper sozinho.
 - **Interromper:** diga "Stark" enquanto ele fala (melhor com fone), aperte Esc ou o botão de parar. Botões separados para microfone e som.
 - **Cérebro:** modelos gratuitos da NVIDIA (escolhe o mais rápido ao abrir), com personalidade de gênio inventor confiante e sarcástico.
@@ -66,7 +66,7 @@ Pela engrenagem no app ou no `~/.stark/chaves.env` (fora do repositório):
 | `STARK_VOZ_PIPER`, `STARK_PIPER_RITMO` | Voz local (`pt_BR-faber-medium`, `cadu`, `jeff` ou `edresson-low`) e ritmo |
 | `STARK_SOM`, `STARK_INTERROMPER` | `0` desliga a fala / a interrupção por voz |
 | `STARK_MICROFONE`, `STARK_SENSIBILIDADE` | Qual microfone e quão alto precisa falar |
-| `STARK_STT_MODELO` | Modelo de reconhecimento de fala (`small` padrão, `base` mais rápido) |
+| `STARK_STT_MODELO` | Modelo de reconhecimento de fala (`turbo` padrão: baixa ~560 MB na primeira vez e usa ~2 GB de memória; `small` e `base` são mais leves e entendem menos) |
 | `STARK_MODELO` | Modelo da NVIDIA |
 | `STARK_VERSAO` | Versão em uso: `stark` ou `rubro`. Nomes e vozes de cada uma ficam em `~/.stark/versoes.json` |
 | `STARK_VOZ_ATIVA`, `STARK_VISUAL` | Ligar a voz; visual `nucleo` ou `holograma` |
@@ -105,7 +105,7 @@ Rode `Comparar vozes.cmd`: ele gera as mesmas cinco frases em cada voz (Edge, Pi
 | `stark/servidor.py` | API local que a tela usa |
 | `stark/conversa.py` | Chat pelo terminal, para testar sem a janela |
 | `stark/nucleo/` | `config` e `configuracoes` (chaves e opções), `estado` (estado ao vivo), `instancia` (só um Stark por vez), `versoes` (visual, voz, nome e jeito de cada versão), `diario` (conversas e chats guardados), `uso` (energia da IA) |
-| `stark/fala/` | `ouvido` (microfone), `voz` (escolhe o motor, fala em streaming e interrompe), `motores/` (um arquivo por voz: `edge`, `piper`, `xtts`, `fish`), `assistente` ("Stark" → pedido → resposta) e `comparar_vozes` (`Comparar vozes.cmd`) |
+| `stark/fala/` | `ouvido` (microfone), `detector` (separa voz de barulho), `turbo` (reconhecimento de fala), `voz` (escolhe o motor, fala em streaming e interrompe), `motores/` (um arquivo por voz: `edge`, `piper`, `xtts`, `fish`), `assistente` ("Stark" → pedido → resposta) e `comparar_vozes` (`Comparar vozes.cmd`) |
 | `stark/ferramentas/` | `base` (registro das ferramentas, clima, web), `agenda`, `gmail`, `controle_pc`, `lembretes`, `memoria`, `conversas` (procura em conversas antigas e troca de chat) e `resumo` |
 | `stark/nuvem/` | Memória central: `memoria_worker.js` (servidor na Cloudflare), `esquema.sql` e `instalar` (`Configurar memoria.cmd`) |
 | `stark/desktop/` | `janela` (janela do app, bolinha e bandeja), `win32` (mover e redimensionar a janela, recorte redondo da bolinha, modo overlay/HUD) e `inicializacao` (iniciar com o Windows) |

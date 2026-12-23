@@ -132,10 +132,12 @@ class OuvidoFalso:
         self.pausado_durante_a_fala = None
         self.fatores = []
 
-    def proxima_fala(self, espera=None, cancelar=None, fator=1.0):
+    def proxima_fala(self, espera=None, cancelar=None, fator=1.0, ao_comecar=None, ao_desistir=None):
         self.fatores.append(fator)
         if self.falas:
             time.sleep(0.05)
+            if ao_comecar:
+                ao_comecar()
             return self.falas.pop(0)
         while cancelar is not None and not cancelar.is_set():
             time.sleep(0.02)
@@ -177,6 +179,30 @@ def test_eco_sem_o_nome_nao_interrompe(monkeypatch):
     a = Assistente(cerebro=None)
     a.ouvido = OuvidoFalso(["então, a previsão para amanhã é de sol"])
     assert a.falar("Resposta.", vigiar=True) is True and a.pendente is None
+
+
+@pytest.mark.parametrize("fala,falta", [
+    ("O nome dele é...", True), ("O nome dele é El", True), ("Soletrando L, O, C", True), ("Abre o", True),
+    ("Que horas são?", False), ("Abre o Spotify.", False), ("Não, valeu.", False), ("", False),
+])
+def test_sabe_quando_a_frase_parou_no_meio(fala, falta):
+    assert assistente.parece_incompleta(fala) is falta
+
+
+def test_junta_letras_soletradas():
+    assert assistente.juntar_letras("O nome dele é L, O, C, K, E.") == "O nome dele é Locke."
+    assert assistente.juntar_letras("L-O-C-K-E") == "Locke"
+    assert assistente.juntar_letras("Joga com o L O C K E agora") == "Joga com o Locke agora"
+    assert assistente.juntar_letras("É L, pó, C, K, E.") == "É L, pó, C, K, E."  # uma letra saiu errada: o cérebro resolve
+    assert assistente.juntar_letras("Eu e o Zé e a Ana") == "Eu e o Zé e a Ana"
+
+
+def test_espera_o_resto_da_frase():
+    a = Assistente(cerebro=None)
+    falas = iter(["O nome dele é", "L, O, C,", "K, E."])
+    a.ouvido = OuvidoFalso([np.ones(10), np.ones(10)])
+    a.ouvido.transcrever = lambda audio: next(falas)
+    assert a._transcrever_ate_o_fim(np.ones(10)) == "O nome dele é Locke."
 
 
 def test_chat_digitado_pausa_o_microfone_e_botao_interrompe(monkeypatch):

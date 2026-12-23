@@ -186,6 +186,16 @@ def test_ouvido_avisa_no_instante_em_que_alguem_comeca_a_falar():
 
     ouvido = object.__new__(Ouvido)  # sem carregar o Whisper
     ouvido.fila, ouvido.limiar_minimo = queue.Queue(), 0.01
+
+    class Detector:  # o de verdade reconhece voz, e aqui a "fala" é só um sinal alto
+        def zerar(self):
+            pass
+
+        def __call__(self, quadro):
+            return float(quadro.max() > 0.1)
+
+    ouvido.detector = Detector()
+    ouvido._adiantar = lambda audio, anteriores: None  # sem transcrever
     for _ in range(20):
         ouvido.fila.put(np.zeros(QUADRO, dtype="float32"))  # silêncio
     for _ in range(40):

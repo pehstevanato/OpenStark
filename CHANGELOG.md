@@ -2,6 +2,10 @@
 
 ## Próxima versão
 
+- **Entende muito melhor o que você fala:** o reconhecimento passou do Whisper small para o large-v3-turbo, que continua de graça e no próprio PC. Ele baixa sozinho na primeira abertura (~560 MB) e, enquanto isso, o small segue ouvindo. O Stark também leva em conta o assunto da conversa, sabe que o reconhecimento pode errar e junta letras soletradas ("L, O, C, K, E" vira "Locke").
+- **Acerta nomes, gírias e termos de jogos:** quando uma palavra comum soa parecida com um nome ou uma gíria ("vários" e "Varus"), ele compara as duas com o som da sua voz antes de decidir. As palavras vêm do assunto da conversa, qualquer que seja, e ele guarda as que aprende.
+- **Espera você terminar:** se a frase para no meio ("o nome dele é...") ou você está soletrando, ele espera o resto antes de responder.
+- **Separa voz de barulho:** quem decide se alguém falou é um detector de voz, não mais só o volume.
 - **Versões:** o botão de setas no topo (ou Configurações) troca entre o Stark e a nova versão Rubro, em rosa e branco. Cada uma tem visual, jeito de falar, nome e voz próprios. A voz escolhida numa versão não mexe na outra, e "Voltar à voz padrão" desfaz a troca. O nome é seu: é por ele que ela atende.
 - **Imagem no centro:** na versão Rubro dá para pôr uma imagem sua no meio da energia (Configurações). Ela fica só no PC, em `~/.stark/imagens`.
 - **Continua a conversa:** ao fechar e abrir, o Stark lembra do que vocês falaram, mostra as últimas mensagens e sabe procurar conversas de outros dias.

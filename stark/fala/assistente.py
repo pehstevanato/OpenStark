@@ -11,9 +11,10 @@ import re
 import threading
 import time
 import unicodedata
+from collections import deque
 
 from stark.ferramentas import lembretes
-from stark.fala import voz
+from stark.fala import vocabulario, voz
 from stark.nucleo import versoes
 from stark.nucleo.estado import estado
 from stark.cerebro import Cerebro
@@ -27,6 +28,41 @@ PADRAO_ATIVACAO = re.compile(
 FATOR_DURANTE_FALA = 2.5  # enquanto o Stark fala, só conta voz bem mais alta que o eco dele
 ESPERA_PELO_PEDIDO = 8  # segundos esperando o pedido depois de "Stark" sozinho
 JANELA_DE_CONVERSA = 10  # depois de responder, a próxima fala nesse tempo dispensa dizer "Stark"
+ESPERA_PELO_RESTO = 1.5  # segundos a mais quando a fala parou no meio ("o nome dele é...")
+
+LIGACOES = set("a o as os e é ou um uma de do da dos das no na em por para pra pro com sem que se mas porque como qual quando meu minha".split())
+SOLETRANDO = re.compile(r"(?<!\w)(?<![,\-] )(?!é)(?:[^\W\d_][\s,.\-]+){2,}[^\W\d_](?!\w)")
+
+
+def parece_incompleta(texto: str) -> bool:
+    """A pessoa parou para pensar, ou está soletrando: vale esperar o resto antes de responder."""
+    texto = texto.strip()
+    if not texto or texto.endswith("?"):
+        return False
+    if texto.endswith(("...", "…", ",", "-")):
+        return True
+    palavras = re.findall(r"\w+", texto.lower())
+    if not palavras or palavras[-1] in LIGACOES:
+        return bool(palavras)
+    if len(palavras[-1]) == 1 and palavras[-1].isalpha():  # letra solta no fim
+        return True
+    return bool(re.search(r"\b(?:soletr\w*|(?:nome|escreve|chama)\b.{0,20}\bé \w{1,3})\W*$", texto.lower()))
+
+
+def juntar_letras(texto: str) -> str:
+    """"O nome é L, O, C, K, E" vira "O nome é Locke"."""
+
+    def junta(achado: re.Match) -> str:
+        trecho = achado.group()
+        if re.match(r"[a-z]\s+[A-Z]", trecho):  # "com o L, O, C...": o primeiro "o" é da frase
+            resto = SOLETRANDO.sub(junta, trecho[1:].lstrip())
+            return f"{trecho[0]} {resto}"
+        letras = re.findall(r"\w", trecho)
+        if not any(sem_acentos(x.lower()) not in "aeiou" for x in letras):  # "e a o" não é soletrar
+            return trecho
+        return "".join(letras).capitalize()
+
+    return SOLETRANDO.sub(junta, texto)
 
 
 def bipe() -> None:
@@ -76,6 +112,7 @@ class Assistente:
         self.conversa_ate = 0.0  # até quando dá para continuar a conversa sem dizer "Stark"
         self.parar_fala = threading.Event()  # botão de parar, Esc ou "Stark" no meio da fala
         self.pendente: str | None = None  # pedido feito interrompendo a fala ("Stark, para e me diz...")
+        self.trocas: deque[str] = deque(maxlen=4)  # as últimas perguntas e respostas por voz
         self._trava_fala = threading.Lock()
 
     def interromper(self) -> bool:
@@ -127,7 +164,7 @@ class Assistente:
             audio = self.ouvido.proxima_fala(cancelar=fim, fator=FATOR_DURANTE_FALA)
             if audio is None:
                 return
-            texto = self.ouvido.transcrever(audio)
+            texto = self._transcrever_ate_o_fim(audio)
             pedido = separar_pedido(texto)
             if pedido is not None:
                 print(f"[ouvido] interrompeu: {texto}")
@@ -135,13 +172,30 @@ class Assistente:
                 self.parar_fala.set()
                 return
 
+    def _transcrever_ate_o_fim(self, audio) -> str:
+        """Transcreve; se a frase parou no meio, espera o resto."""
+        assert self.ouvido
+        texto = self.ouvido.transcrever(audio)
+        for _ in range(4):
+            if not parece_incompleta(texto):
+                break
+            resto = self.ouvido.proxima_fala(espera=ESPERA_PELO_RESTO)
+            if resto is None:
+                break
+            texto = f"{texto} {self.ouvido.transcrever(resto)}".strip()
+        return juntar_letras(texto)
+
     def atender(self, pedido: str) -> None:
         print(f"Você: {pedido}")
         try:
-            resposta = self.cerebro.responder(pedido)
+            resposta = self.cerebro.responder(pedido, por_voz=True)
         except RuntimeError as erro:
             resposta = str(erro)
         print(f"Stark: {resposta}")
+        self.ouvido.contexto = resposta[-120:]
+        self.trocas.append(f"{pedido} {resposta}")
+        self.ouvido.assunto = " ".join(self.trocas)
+        vocabulario.acompanhar(self.ouvido.assunto, getattr(self.cerebro, "modelo", None))
         self.falar(resposta, vigiar=True)
         self.conversa_ate = time.time() + JANELA_DE_CONVERSA
 
@@ -157,7 +211,7 @@ class Assistente:
             audio = self.ouvido.proxima_fala(espera=ESPERA_PELO_PEDIDO)
             if audio is None:
                 return
-            pedido = self.ouvido.transcrever(audio)
+            pedido = self._transcrever_ate_o_fim(audio)
             print(f"[ouvido] {pedido}")
             if not pedido:
                 return
@@ -166,6 +220,10 @@ class Assistente:
     @staticmethod
     def _comecou_a_ouvir() -> None:
         estado.captando = True  # a bolinha mostra que ele está te ouvindo
+
+    @staticmethod
+    def _parou_de_ouvir() -> None:
+        estado.captando = False
 
     def rodar(self) -> None:
         print("[voz] carregando o ouvido...")
@@ -183,9 +241,9 @@ class Assistente:
                 pedido, self.pendente = self.pendente, None
                 self.pedir_e_atender(pedido)
                 continue
-            audio = self.ouvido.proxima_fala(ao_comecar=self._comecou_a_ouvir)
+            audio = self.ouvido.proxima_fala(ao_comecar=self._comecou_a_ouvir, ao_desistir=self._parou_de_ouvir)
             try:
-                texto = self.ouvido.transcrever(audio)
+                texto = self._transcrever_ate_o_fim(audio)
             finally:
                 estado.captando = False  # a bolinha volta para a espera (ou vai para "pensando")
             if texto:

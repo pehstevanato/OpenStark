@@ -52,6 +52,14 @@ def personalidade() -> str:
     return PERSONALIDADE.replace("{jeito}", versoes.jeito() or JEITO_STARK).replace("{nome}", versoes.nome())
 
 
+# Só entra quando o pedido veio pelo microfone. Quem escreve no chat não precisa disso.
+AVISO_DE_VOZ = (
+    " A última mensagem veio de reconhecimento de fala e pode ter palavras trocadas por outras de som parecido, "
+    "principalmente nomes próprios e termos em inglês. Leia pelo som e pelo assunto da conversa e responda ao que o usuário "
+    "quis dizer, sem comentar o erro. Letras soltas são ele soletrando um nome: junte as letras e use esse nome dali em diante. "
+    "Se for pesquisar, pesquise o nome corrigido. Só se nem assim der para entender, pergunte de forma específica o que faltou."
+)
+
 LIMITE_HISTORICO = 20  # últimas mensagens enviadas ao modelo, para não crescer sem fim
 TROCAS_NA_TELA = 100  # quantas perguntas e respostas aparecem ao abrir um chat
 MAXIMO_RODADAS = 4  # quantas vezes seguidas ele pode usar ferramentas numa resposta
@@ -151,7 +159,7 @@ class Cerebro:
             "um 'sim' de agora para confirmar algo perguntado naquela hora, e busque de novo dados que mudam (hora, clima, notícias)."
         )
 
-    def responder(self, mensagem: str) -> str:
+    def responder(self, mensagem: str, por_voz: bool = False) -> str:
         with self._trava:
             modo_anterior = estado.modo
             estado.definir_modo("pensando")
@@ -160,7 +168,7 @@ class Cerebro:
             usadas: list[dict] = []
             conversas.pegar_troca_pedida()  # descarta um pedido que sobrou de uma resposta que falhou
             try:
-                texto = self._responder(mensagem, usadas)
+                texto = self._responder(mensagem, usadas, por_voz)
             except RuntimeError as erro:
                 self._registrar("stark", str(erro), usadas, erro=True)
                 raise
@@ -184,7 +192,7 @@ class Cerebro:
         self.registro = self.registro[-200:]
         estado.versao_conversa += 1
 
-    def _responder(self, mensagem: str, usadas: list[dict]) -> str:
+    def _responder(self, mensagem: str, usadas: list[dict], por_voz: bool = False) -> str:
         chave = os.environ.get("NVIDIA_API_KEY")
         if not chave:
             raise RuntimeError("Falta a NVIDIA_API_KEY em ~/.stark/chaves.env.")
@@ -193,6 +201,8 @@ class Cerebro:
 
         agora = datetime.now()
         sistema = f"{personalidade()} Agora são {agora:%H:%M} de {agora:%A, %d/%m/%Y}.{resumo_da_memoria()}{self._aviso_da_retomada()}"
+        if por_voz:
+            sistema += AVISO_DE_VOZ
         mensagens = [
             {"role": "system", "content": sistema},
             *self.historico[-LIMITE_HISTORICO:],
