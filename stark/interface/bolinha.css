@@ -5,6 +5,9 @@ body{--cor:var(--base)}  /* no body, para valer a cor escolhida abaixo */
 body[data-cor=vermelho]{--base:#FF4A4F}
 /* misto: dourado na espera, vermelho quando ele pensa ou fala */
 body[data-cor=misto][data-modo=pensando],body[data-cor=misto][data-modo=falando]{--base:#FF4A4F}
+/* Rubro: rosa na espera, rosa forte quando pensa ou fala */
+[data-versao=rubro] body[data-cor]{--base:#F48FB1}
+[data-versao=rubro] body[data-cor][data-modo=pensando],[data-versao=rubro] body[data-cor][data-modo=falando]{--base:#FF3D7F}
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--fundo);user-select:none;cursor:pointer}
 .bola{position:fixed;left:50%;top:50%;width:var(--lado);height:var(--lado);transform:translate(-50%,-50%);border-radius:50%;overflow:hidden;

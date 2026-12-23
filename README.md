@@ -22,6 +22,7 @@ Projeto pessoal, não comercial, inspirado na arquitetura do [Open Ultron](https
 - **Bolinha no canto da tela:** uma bolinha redonda, sempre no topo, mostra o que o Stark está fazendo (espera, ouvindo você falar, pensando, falando, mudo). Um clique silencia o microfone, dois cliques abrem o Stark, arrastar muda de lugar e o botão direito abre um menu (inclui esconder). A cor (misto, dourado ou vermelho) e o liga/desliga ficam em Configurações.
 - **Modo overlay (HUD):** Ctrl+Alt+H mostra os painéis do Stark por cima de qualquer programa; o resto da tela continua visível e clicável.
 - **App:** janela própria (pywebview), com conversa, clima, lembretes e telemetria. Dois visuais: **Núcleo** (anéis e partículas) ou **Holograma** 3D.
+- **Versões:** Stark (vermelho e dourado) ou Rubro (rosa e branco), cada uma com visual, jeito de falar, nome e voz próprios. O nome pode ser trocado, e é por ele que ela atende.
 - **Mudo** pelo botão do campo de texto, pelo topo, clicando no núcleo ou pelo ícone na bandeja.
 - **Instância única:** abrir de novo traz a janela que já está aberta. Fechar esconde perto do relógio.
 
@@ -67,6 +68,7 @@ Pela engrenagem no app ou no `~/.stark/chaves.env` (fora do repositório):
 | `STARK_MICROFONE`, `STARK_SENSIBILIDADE` | Qual microfone e quão alto precisa falar |
 | `STARK_STT_MODELO` | Modelo de reconhecimento de fala (`small` padrão, `base` mais rápido) |
 | `STARK_MODELO` | Modelo da NVIDIA |
+| `STARK_VERSAO` | Versão em uso: `stark` ou `rubro`. Nomes e vozes de cada uma ficam em `~/.stark/versoes.json` |
 | `STARK_VOZ_ATIVA`, `STARK_VISUAL` | Ligar a voz; visual `nucleo` ou `holograma` |
 | `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD` | Gmail, com uma [senha de app](https://myaccount.google.com/apppasswords) (não a sua senha) |
 | `GOOGLE_CALENDAR_ICS` | Endereço secreto iCal da agenda (Configurações da agenda no Google Agenda) |
@@ -102,17 +104,19 @@ Rode `Comparar vozes.cmd`: ele gera as mesmas cinco frases em cada voz (Edge, Pi
 | `stark/cerebro.py` | Personalidade e conversa com o modelo |
 | `stark/servidor.py` | API local que a tela usa |
 | `stark/conversa.py` | Chat pelo terminal, para testar sem a janela |
-| `stark/nucleo/` | `config` e `configuracoes` (chaves e opções), `estado` (estado ao vivo), `instancia` (só um Stark por vez), `diario` (conversas e chats guardados), `uso` (energia da IA) |
+| `stark/nucleo/` | `config` e `configuracoes` (chaves e opções), `estado` (estado ao vivo), `instancia` (só um Stark por vez), `versoes` (visual, voz, nome e jeito de cada versão), `diario` (conversas e chats guardados), `uso` (energia da IA) |
 | `stark/fala/` | `ouvido` (microfone), `voz` (escolhe o motor, fala em streaming e interrompe), `motores/` (um arquivo por voz: `edge`, `piper`, `xtts`, `fish`), `assistente` ("Stark" → pedido → resposta) e `comparar_vozes` (`Comparar vozes.cmd`) |
 | `stark/ferramentas/` | `base` (registro das ferramentas, clima, web), `agenda`, `gmail`, `controle_pc`, `lembretes`, `memoria`, `conversas` (procura em conversas antigas e troca de chat) e `resumo` |
 | `stark/nuvem/` | Memória central: `memoria_worker.js` (servidor na Cloudflare), `esquema.sql` e `instalar` (`Configurar memoria.cmd`) |
 | `stark/desktop/` | `janela` (janela do app, bolinha e bandeja), `win32` (mover e redimensionar a janela, recorte redondo da bolinha, modo overlay/HUD) e `inicializacao` (iniciar com o Windows) |
-| `stark/interface/` | A tela (HTML, CSS, JS); `cena.js` é o Núcleo e `holograma/` o 3D |
+| `stark/interface/` | A tela (HTML, CSS, JS); `cena.js` é o Núcleo, `energia.js` o núcleo das outras versões, `versoes.css` as cores de cada uma e `holograma/` o 3D |
 | `stark/interface/vendor/` | three.js, fontes e o modelo 3D, guardados aqui para a tela funcionar sem internet |
 | `stark/recursos/` | Ícone do app |
 | `tests/` | Testes automáticos |
 | `licencas/`, `NOTICE` | Créditos e licença do que foi adaptado do Open Ultron |
 | `*.cmd` | Atalhos de duplo clique: iniciar, testar, comparar vozes e configurar a memória central |
+
+Para criar uma versão nova, acrescente uma entrada em `VERSOES` (`stark/nucleo/versoes.py`), as cores em `interface/versoes.css` e a paleta do 3D em `interface/holograma/index.html`.
 
 Para criar uma ferramenta nova, basta escrever uma função com `@ferramenta(...)` em `stark/ferramentas/` (um arquivo novo ou o `base.py`).
 
@@ -127,6 +131,7 @@ uv run pytest -v
 | Arquivo | O que testa |
 |---|---|
 | `tests/test_cerebro.py` | Troca de modelo quando a NVIDIA aposenta um (410), ajustes de raciocínio, escolha do mais rápido |
+| `tests/test_versoes.py` | Troca de versão, voz e nome de cada uma, e a imagem do centro |
 | `tests/test_uso.py` | Bateria da IA (pedidos por minuto) e tokens do dia |
 | `tests/test_servidor.py` | Rotas que a janela e o HUD consultam |
 | `tests/test_ferramentas.py` | Registro das ferramentas, chuva por hora, confirmações de segurança |

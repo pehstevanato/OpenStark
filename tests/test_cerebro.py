@@ -150,8 +150,9 @@ def test_tira_o_raciocinio_entre_think():
 
 def test_personalidade_zoeira_sem_chamar_de_chefe():
     """O Stark é resenha com o usuário e não usa um apelido fixo toda hora."""
-    assert "resenha" in modulo.PERSONALIDADE
-    assert "'chefe' de vez em quando" in modulo.PERSONALIDADE and "nunca" in modulo.PERSONALIDADE
+    p = modulo.personalidade()
+    assert "resenha" in p
+    assert "'chefe' de vez em quando" in p and "nunca" in p
     import inspect
     assert "chefe." not in inspect.getsource(modulo.Cerebro._responder)
 
@@ -160,7 +161,7 @@ def test_stark_pesquisa_sozinho_e_conversa_de_verdade():
     """O prompt manda pesquisar o que ele não conhece sem esperar um "pesquisa isso", e trata assunto triste com cuidado."""
     from stark.ferramentas.base import REGISTRO
 
-    p = modulo.PERSONALIDADE
+    p = modulo.personalidade()
     assert "pesquise na web na hora, sem ele pedir" in p
     assert "sem perguntar 'o que é isso?'" in p
     assert "nada de piada" in p

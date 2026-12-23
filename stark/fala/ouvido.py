@@ -123,13 +123,15 @@ class Ouvido:
     def transcrever(self, audio: np.ndarray) -> str:
         import time
 
+        from stark.nucleo import versoes
+
         inicio = time.time()
         trechos, _ = self.stt.transcribe(
             audio,
             language="pt",
             beam_size=1,
             vad_filter=True,
-            hotwords="Hey Stark",  # ajuda o Whisper a escrever "Stark" e não "estar"
+            hotwords=f"Hey {versoes.nome()}",  # ajuda o Whisper a escrever "Stark" e não "estar"
             without_timestamps=True,
         )
         texto = " ".join(t.text for t in trechos).strip()

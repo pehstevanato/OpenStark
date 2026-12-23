@@ -18,6 +18,8 @@ async function atualizar() {
     if (!r.ok) throw new Error(r.status);
     const e = await r.json();
     document.body.dataset.modo = aparencia(e);
+    document.documentElement.dataset.versao = e.versao;
+    document.body.title = `${e.nome} · clique para abrir, arraste para mover`;
     document.body.dataset.cor = ['dourado', 'vermelho'].includes(e.cor_bolinha) ? e.cor_bolinha : 'misto';
     document.body.classList.toggle('mudo', Boolean(e.mudo));
     document.body.classList.remove('sem-sinal');

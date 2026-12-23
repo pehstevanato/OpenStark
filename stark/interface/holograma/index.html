@@ -57,6 +57,16 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 // ------------------------------------------------------------------------------------------------ renderer
+const PALETAS = {
+  // vermelho com dourado (no Ultron: vermelho com âmbar)
+  stark: { fundo: ['#2c070c', '#160407', '#07080A'], deep: '#6E0A12', bright: '#D3242C', crimson: '#9C1218',
+    white: '#FFF1C9', amber: '#E8B64C', orange: '#E0461F', gold: '#F2C661' },
+  // branco com rosa
+  rubro: { fundo: ['#2a1019', '#130a0f', '#0A0709'], deep: '#5E1030', bright: '#C92F66', crimson: '#8A1B45',
+    white: '#FFFFFF', amber: '#F39ABA', orange: '#D8447A', gold: '#FBD3E0' },
+};
+const { fundo: FUNDO, ...CORES } = PALETAS[new URLSearchParams(location.search).get('versao')] || PALETAS.stark;
+const C = Object.fromEntries(Object.entries(CORES).map(([nome, cor]) => [nome, new THREE.Color(cor)]));
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 renderer.setClearColor(0x000000, 1);
@@ -65,7 +75,7 @@ const scene = new THREE.Scene();
 scene.background = (() => {
   const c = document.createElement('canvas'); c.width = 512; c.height = 512;
   const g = c.getContext('2d'), r = g.createRadialGradient(256, 200, 20, 256, 256, 400);
-  r.addColorStop(0, '#2c070c'); r.addColorStop(0.5, '#160407'); r.addColorStop(1, '#07080A');
+  r.addColorStop(0, FUNDO[0]); r.addColorStop(0.5, FUNDO[1]); r.addColorStop(1, FUNDO[2]);
   g.fillStyle = r; g.fillRect(0, 0, 512, 512);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 })();
@@ -79,11 +89,6 @@ const bloom = new UnrealBloomPass(new THREE.Vector2(512, 910), 0.95, 0.5, 0.26);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
-const C = {
-  // Paleta do Stark: vermelho com dourado (no Ultron: vermelho com âmbar). Mesmas chaves, novas cores.
-  deep: new THREE.Color('#6E0A12'), bright: new THREE.Color('#D3242C'), crimson: new THREE.Color('#9C1218'),
-  white: new THREE.Color('#FFF1C9'), amber: new THREE.Color('#E8B64C'), orange: new THREE.Color('#E0461F'), gold: new THREE.Color('#F2C661'),
-};
 
 // uniforms shared by every material that sits on the body
 const U = {

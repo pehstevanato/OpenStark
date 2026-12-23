@@ -10,6 +10,16 @@ const HOLO = { parado: 'idle', ouvindo: 'listening', pensando: 'thinking', falan
 let modo = 'parado';
 let versaoConversa = -1;
 let ultimaFala = 0;
+let versao = 'stark';
+
+function aplicarVersao(nova, nome) {
+  document.querySelectorAll('.nome-versao').forEach((el) => { el.textContent = nome.toUpperCase(); });
+  $('msg').placeholder = `Digite ou diga “Hey ${nome}”…`;
+  if (nova === versao) return;
+  versao = nova;
+  document.documentElement.dataset.versao = versao;
+  $('holo').src = `holograma/index.html?versao=${versao}`;
+}
 
 function relogio() {
   const d = new Date();
@@ -24,6 +34,7 @@ function relogio() {
 async function estado() {
   try {
     const e = await api('/estado');
+    aplicarVersao(e.versao, e.nome);
     modo = e.mudo ? 'parado' : e.modo;
     document.body.dataset.modo = modo;
     document.body.classList.toggle('mudo', e.mudo);

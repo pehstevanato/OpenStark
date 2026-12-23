@@ -5,16 +5,18 @@
 <title>Stark</title>
 <link rel="stylesheet" href="vendor/fontes/fontes.css">
 <link rel="stylesheet" href="estilo.css">
+<link rel="stylesheet" href="versoes.css">
 </head>
 <body>
 <div class="app modo-parado" id="app">
   <iframe id="holograma" title="Holograma do Stark" aria-hidden="true" tabindex="-1" src="about:blank"></iframe>
-  <canvas id="cena" aria-hidden="true"></canvas>
+  <canvas id="cena" class="so-anel" aria-hidden="true"></canvas>
+  <canvas id="energia" class="so-energia" aria-hidden="true"></canvas>
   <div class="veu" aria-hidden="true"></div>
   <div class="varre" aria-hidden="true"></div>
 
   <header class="topo">
-    <div class="marca"><span class="nome">STARK</span><span class="sub mono">SISTEMA PESSOAL · v0.3</span></div>
+    <div class="marca"><span class="nome" id="nome-versao">STARK</span><span class="sub mono">SISTEMA PESSOAL · v0.3</span></div>
     <div class="selos mono">
       <span class="selo verde" id="selo-nucleo"><i></i>NÚCLEO ONLINE</span>
       <span class="selo" id="selo-latencia">LINK NVIDIA · --</span>
@@ -27,6 +29,7 @@
     </button>
     <span class="relogio mono" id="relogio">--:--:--</span>
     <div class="botoes">
+      <button class="icone" id="btn-versao" aria-label="Trocar de versão" title="Trocar de versão"><svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></button>
       <button class="icone" id="btn-visual" aria-label="Trocar visual: núcleo ou holograma" title="Núcleo / Holograma"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button>
       <button class="icone" id="btn-config" aria-label="Configurações"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
       <button class="icone" id="btn-hud" aria-label="Modo overlay" title="Modo overlay (Ctrl+Alt+H)"><svg viewBox="0 0 24 24"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4"/><circle cx="12" cy="12" r="3"/><path d="M12 6v2M12 16v2M6 12h2M16 12h2"/></svg></button>
@@ -46,7 +49,8 @@
         </div>
         <button type="button" class="nucleo" id="nucleo" aria-label="Microfone: ativar ou silenciar" title="Clique para silenciar ou ativar o microfone">
           <div class="halo"></div>
-          <svg viewBox="0 0 260 260" aria-hidden="true">
+          <div id="retrato" hidden></div>
+          <svg class="so-anel" viewBox="0 0 260 260" aria-hidden="true">
             <defs>
               <radialGradient id="grad-nucleo"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".45" stop-color="#CDE7F2"/><stop offset="1" stop-color="#5FA9CB"/></radialGradient>
             </defs>
@@ -135,6 +139,14 @@
   <dialog id="config" class="hud">
     <form method="dialog" id="form-config">
       <h2 class="mono"><span>CONFIGURAÇÕES</span></h2>
+      <label>Versão<span class="escolha-versao" id="escolha-versao"></span></label>
+      <label>Nome desta versão <small>(é por ele que ela atende)</small><input name="NOME_VERSAO" maxlength="20"></label>
+      <div class="linha-botoes">
+        <button type="button" id="voz-padrao" class="secundario">Voltar à voz padrão</button>
+        <button type="button" id="por-imagem" class="secundario so-energia">Imagem no centro</button>
+        <button type="button" id="tirar-imagem" class="secundario so-energia" hidden>Tirar imagem</button>
+        <input type="file" id="arquivo-imagem" accept="image/png,image/jpeg,image/webp" hidden>
+      </div>
       <label>Cidade do clima<input name="STARK_CIDADE" maxlength="60"></label>
       <label>Motor de voz<select name="STARK_MOTOR_VOZ"><option value="edge">Edge (mais natural, precisa de internet)</option><option value="piper">Piper (local, sem internet)</option><option value="xtts">XTTS (local, pesado, uso não comercial)</option><option value="fish">Fish Audio (online, modelo gratuito)</option></select></label>
       <label>Voz do Edge <small>(ex.: pt-BR-AntonioNeural)</small><input name="STARK_VOZ"></label>
@@ -162,12 +174,22 @@
     </form>
   </dialog>
 </div>
+<dialog id="batismo">
+  <form id="form-batismo">
+    <h2>Como quer chamar esta versão?</h2>
+    <p>O nome aparece na tela e é por ele que ela atende. Dá para mudar depois nas configurações.</p>
+    <input id="nome-batismo" maxlength="20" autocomplete="off" aria-label="Nome da versão">
+    <p class="aviso" id="aviso-batismo"></p>
+    <button class="primario">Salvar</button>
+  </form>
+</dialog>
 <div class="bordas" aria-hidden="true">
   <i data-d="n"></i><i data-d="s"></i><i data-d="l"></i><i data-d="o"></i>
   <i data-d="no"></i><i data-d="nl"></i><i data-d="so"></i><i data-d="sl"></i>
 </div>
 <script src="holograma.js"></script>
 <script src="cena.js"></script>
+<script src="energia.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -2,6 +2,8 @@
 
 ## Próxima versão
 
+- **Versões:** o botão de setas no topo (ou Configurações) troca entre o Stark e a nova versão Rubro, em rosa e branco. Cada uma tem visual, jeito de falar, nome e voz próprios. A voz escolhida numa versão não mexe na outra, e "Voltar à voz padrão" desfaz a troca. O nome é seu: é por ele que ela atende.
+- **Imagem no centro:** na versão Rubro dá para pôr uma imagem sua no meio da energia (Configurações). Ela fica só no PC, em `~/.stark/imagens`.
 - **Continua a conversa:** ao fechar e abrir, o Stark lembra do que vocês falaram, mostra as últimas mensagens e sabe procurar conversas de outros dias.
 - **Chats separados:** crie um chat novo para outro assunto, volte para os antigos, renomeie e apague, pela tela ou por voz. O que ele sabe sobre você vale em todos. "Apagar conversa" virou "Apagar este chat" e apaga de vez só o chat aberto.
 - **Memória dividida com o Claude (opcional):** `Configurar memoria.cmd` cria uma memória central na sua conta gratuita da Cloudflare; o que um aprende o outro fica sabendo.

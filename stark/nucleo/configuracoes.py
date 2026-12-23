@@ -13,6 +13,7 @@ CAMPOS = {
     "STARK_VOZ": ("pt-BR-AntonioNeural", re.compile(r"^[a-z]{2,3}-[A-Z]{2}-\w+Neural$"), True),
     "STARK_SENSIBILIDADE": ("0.01", re.compile(r"^0?\.\d{1,4}$"), True),
     "STARK_VOZ_ATIVA": ("1", re.compile(r"^[01]$"), False),
+    "STARK_VERSAO": ("stark", re.compile(r"^[a-z]{2,20}$"), True),
     "STARK_VISUAL": ("nucleo", re.compile(r"^(nucleo|holograma)$"), True),
     "STARK_MOTOR_VOZ": ("edge", re.compile(r"^(edge|piper|xtts|fish)$"), True),
     "STARK_VOZ_PIPER": ("pt_BR-faber-medium", re.compile(r"^pt_BR-(faber|cadu|jeff)-medium$|^pt_BR-edresson-low$"), True),

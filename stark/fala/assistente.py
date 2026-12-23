@@ -14,6 +14,7 @@ import unicodedata
 
 from stark.ferramentas import lembretes
 from stark.fala import voz
+from stark.nucleo import versoes
 from stark.nucleo.estado import estado
 from stark.cerebro import Cerebro
 from stark.fala.ouvido import Ouvido
@@ -50,13 +51,17 @@ def sem_acentos(texto: str) -> str:
 def separar_pedido(texto: str) -> str | None:
     """Se a fala chama o Stark, devolve o pedido que vem depois ("" se não tem nada).
 
-    Devolve None se ninguém chamou o Stark.
+    Devolve None se ninguém chamou. Cada versão atende pelo próprio nome.
     """
-    normal = sem_acentos(texto.lower())
-    achado = PADRAO_ATIVACAO.search(normal)
-    if not achado:
+    nome = versoes.nome()
+    if nome == "Stark":  # palavra que o Whisper confunde muito: tem um padrão só dela
+        achado = PADRAO_ATIVACAO.search(sem_acentos(texto.lower()))
+        fim = achado.end() if achado else None  # mesmo tamanho: só tiramos acentos, sem remover letras
+    else:
+        fim = versoes.fim_do_chamado(texto, nome)
+    if fim is None:
         return None
-    resto = texto[achado.end():]  # mesmo tamanho: só tiramos acentos, sem remover letras
+    resto = texto[fim:]
     return resto.strip(" ,.!?;:-")
 
 
@@ -171,7 +176,7 @@ class Assistente:
         assistente_atual = self
         estado.microfone = True
         estado.definir_modo("ouvindo")
-        print('[voz] pronto. Diga "Stark" e o seu pedido.')
+        print(f'[voz] pronto. Diga "{versoes.nome()}" e o seu pedido.')
 
         while True:
             if self.pendente is not None:  # interrompeu a fala com um pedido novo

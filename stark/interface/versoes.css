@@ -1,0 +1,48 @@
+/* Cores e detalhes de cada versão. O Stark usa o estilo.css puro; as outras mudam só o que está aqui. */
+.so-energia{display:none}
+[data-versao=rubro]{--fundo:#0A0709;--linha:#3A2831;--linha2:#2A1D24;--ouro:#F7B3CB;--vermelho:#C92F66;--gelo:#FFF;--texto:#F6EEF1;--fraco:#A8939C;--medio:#D3C2C9;--verde:#FFD3E1}
+[data-versao=rubro] .so-anel{display:none!important}
+[data-versao=rubro] .so-energia{display:block}
+[data-versao=rubro] .app{background:var(--fundo)}
+[data-versao=rubro] .varre,[data-versao=rubro] .halo{display:none}
+[data-versao=rubro] .topo{border-bottom-color:rgba(247,179,203,.22)}
+[data-versao=rubro] .selo.verde,[data-versao=rubro] .mudo-btn,[data-versao=rubro] .btn-mic,[data-versao=rubro] .btn-som{border-color:#6B3A4E}
+[data-versao=rubro] .selo i{background:#FF8FB5;border-radius:50%}
+[data-versao=rubro] .hud{background:rgba(14,9,12,.55);border-color:rgba(247,179,203,.16)}
+[data-versao=rubro] .hud::before,[data-versao=rubro] .hud::after{border:0;height:1px;width:45%}
+[data-versao=rubro] .hud::before{background:linear-gradient(90deg,#fff,transparent)}
+[data-versao=rubro] .hud::after{background:linear-gradient(270deg,#FF8FB5,transparent)}
+[data-versao=rubro] .cartao h2,[data-versao=rubro] #config h2,[data-versao=rubro] .gaveta h2{color:var(--medio)}
+[data-versao=rubro] .dia .c{color:var(--ouro)}
+[data-versao=rubro] .trilho div,[data-versao=rubro] .dia .trilho div{background:#F7B3CB}
+[data-versao=rubro] .tele .trilho.bateria div{background:linear-gradient(90deg,#C92F66,#fff)}
+[data-versao=rubro] .msg.stark .texto{background:rgba(14,9,12,.5);border-left:1px solid #FF8FB5}
+[data-versao=rubro] .msg.voce .texto{background:rgba(247,179,203,.1);border-color:rgba(247,179,203,.3)}
+[data-versao=rubro] #ler-mic{color:var(--verde)!important}
+[data-versao=rubro] .gaveta,[data-versao=rubro] #config{background:#120C0F}
+[data-versao=rubro] #onda span:nth-child(odd){background:#fff!important}
+[data-versao=rubro] #onda span:nth-child(even){background:#E0588A!important}
+/* imagem escolhida pela pessoa, dentro do anel de energia */
+#retrato{position:absolute;inset:22px;border-radius:50%;background:center/cover no-repeat;-webkit-mask:radial-gradient(circle,#000 58%,transparent 71%);mask:radial-gradient(circle,#000 58%,transparent 71%);filter:saturate(.85) contrast(1.05);transition:filter .4s}
+[data-versao=rubro] #retrato[hidden],html:not([data-versao=rubro]) #retrato{display:none}
+.modo-pensando #retrato{filter:saturate(.5) contrast(1.15) brightness(.75)}
+.mudo #retrato{filter:grayscale(1) brightness(.55)}
+[data-versao=rubro] .visual-holograma #energia,.visual-holograma #retrato{display:none}
+[data-versao=rubro] .veu{background:linear-gradient(270deg,rgba(10,7,9,.82) 0,rgba(10,7,9,.7) 330px,transparent 520px),linear-gradient(180deg,transparent 42%,rgba(10,7,9,.7) 68%,rgba(10,7,9,.88))}
+/* escolher a versão */
+.escolha-versao{display:flex;gap:8px;margin-top:6px}
+#config .escolha-versao button{flex:1;border:1px solid var(--linha);background:transparent;color:var(--medio)}
+#config .escolha-versao button[aria-pressed=true]{border-color:var(--ouro);color:var(--ouro)}
+#config .linha-botoes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#config{max-height:calc(100vh - 40px);overflow:auto}
+#config input[type=file],#config [hidden]{display:none!important}
+#batismo{font-family:Inter,system-ui,sans-serif;width:380px;padding:22px;border:1px solid var(--linha);background:#0E0F13;color:var(--texto)}
+#batismo::backdrop{background:rgba(0,0,0,.65)}
+#batismo h2{margin:0 0 8px;font:600 18px 'Chakra Petch',sans-serif}
+#batismo p{margin:0 0 14px;font-size:13px;line-height:1.5;color:var(--medio)}
+#batismo input{width:100%;height:42px;padding:0 12px;border:1px solid var(--ouro);background:transparent;color:var(--texto);font:15px Inter,sans-serif;outline:none}
+#batismo .aviso{min-height:16px;margin:8px 0;font-size:12px;color:var(--ouro)}
+#batismo button{height:40px;padding:0 18px;float:right}
+#energia{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.selo{white-space:nowrap}
+@media(max-width:1340px){.marca .sub{display:none}}

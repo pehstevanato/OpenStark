@@ -52,12 +52,15 @@ function montarNucleo() {
 
 let mudo = false;
 let visual = 'nucleo';
+let versao = 'stark';
+let nome = 'Stark';
 
 function definirModo(modo) {
   app.className = `app modo-${modo}${mudo ? ' mudo' : ''} visual-${visual}`;
   $('ler-modo').textContent = mudo ? 'MUDO' : (NOMES_MODO[modo] || modo.toUpperCase());
   window.Holograma.definir(modo, mudo);
   window.Cena.definir(modo, mudo);
+  window.Energia.definir(modo, mudo);
 }
 
 function aplicarVisual(novo) {
@@ -65,7 +68,90 @@ function aplicarVisual(novo) {
   app.classList.remove('visual-nucleo', 'visual-holograma');
   app.classList.add(`visual-${visual}`);
   window.Holograma.ligar(visual === 'holograma');
-  window.Cena.ligar(visual === 'nucleo');
+  window.Cena.ligar(visual === 'nucleo' && versao === 'stark');
+  window.Energia.ligar(visual === 'nucleo' && versao !== 'stark');
+}
+
+// --- versões ------------------------------------------------------------------
+
+function aplicarVersao(nova, novoNome) {
+  if (nova === versao && novoNome === nome) return;
+  const mudou = nova !== versao;
+  versao = nova;
+  nome = novoNome;
+  document.documentElement.dataset.versao = versao;
+  $('nome-versao').textContent = nome.toUpperCase();
+  $('msg').placeholder = `Digite um comando ou diga “Hey ${nome}”…`;
+  versaoConversa = -1;  // redesenha a conversa com o nome novo
+  if (!mudou) return;
+  window.Holograma.versao = versao;
+  aplicarVisual(visual);
+  carregarImagem();
+  atualizarTelemetria();
+}
+
+async function carregarImagem(dados) {
+  const { imagem } = dados || await api('/versoes');
+  window.Energia.imagem(imagem ? `/versoes/imagem?v=${versao}-${Date.now()}` : '');
+  $('tirar-imagem').hidden = !imagem;
+}
+
+async function trocarVersao(id) {
+  const dados = await api('/versoes', { method: 'POST', body: JSON.stringify({ versao: id }) });
+  const nova = dados.versoes.find((v) => v.id === dados.atual);
+  aplicarVersao(nova.id, nova.nome);
+  if ($('config').open) await preencherConfig();
+  if (!nova.batizada) {
+    $('nome-batismo').value = '';
+    $('nome-batismo').placeholder = nova.nome;
+    $('aviso-batismo').textContent = '';
+    $('batismo').showModal();
+  }
+}
+
+async function proximaVersao() {
+  const { atual, versoes } = await api('/versoes');
+  const i = versoes.findIndex((v) => v.id === atual);
+  await trocarVersao(versoes[(i + 1) % versoes.length].id);
+}
+
+async function batizar(novo) {
+  await api('/versoes', { method: 'PATCH', body: JSON.stringify({ titulo: novo }) });
+  aplicarVersao(versao, novo);
+  if ($('config').open) $('form-config').NOME_VERSAO.value = novo;
+}
+
+async function guardarImagem(arquivo) {
+  const r = await fetch('/versoes/imagem', { method: 'PUT', body: arquivo });
+  const dados = await r.json();
+  if (!r.ok) throw new Error(dados.detail);
+  await carregarImagem(dados);
+}
+
+function prepararVersoes() {
+  const avisar = (acao) => async () => {
+    try { await acao(); } catch (erro) { $('config-aviso').textContent = erro.message; }
+  };
+  $('btn-versao').addEventListener('click', avisar(proximaVersao));
+  $('voz-padrao').addEventListener('click', avisar(async () => {
+    await api('/versoes/voz', { method: 'POST' });
+    await preencherConfig();
+    $('config-aviso').textContent = 'Voz padrão de volta.';
+    atualizarTelemetria();
+  }));
+  $('por-imagem').addEventListener('click', () => $('arquivo-imagem').click());
+  $('arquivo-imagem').addEventListener('change', avisar(async () => {
+    const [arquivo] = $('arquivo-imagem').files;
+    $('arquivo-imagem').value = '';
+    if (arquivo) await guardarImagem(arquivo);
+  }));
+  $('tirar-imagem').addEventListener('click', avisar(async () => carregarImagem(await api('/versoes/imagem', { method: 'DELETE' }))));
+  $('form-batismo').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const campo = $('nome-batismo');
+    try { await batizar(campo.value.trim() || campo.placeholder); $('batismo').close(); }
+    catch (erro) { $('aviso-batismo').textContent = erro.message; }
+  });
 }
 
 async function alternarVisual() {
@@ -86,7 +172,7 @@ function mostrarMudo(microfone) {
 function mostrarDica(texto) {
   const dica = $('dica');
   if (!texto) { dica.classList.remove('ativa'); return; }
-  dica.replaceChildren(`Ouvi “${texto.length > 60 ? texto.slice(0, 60) + '…' : texto}”. Comece com `, criar('b', '', '“Stark”'), ' para eu responder.');
+  dica.replaceChildren(`Ouvi “${texto.length > 60 ? texto.slice(0, 60) + '…' : texto}”. Comece com `, criar('b', '', `“${nome}”`), ' para eu responder.');
   dica.classList.add('ativa');
 }
 
@@ -122,6 +208,7 @@ async function atualizarEstado() {
   try {
     const e = await api('/estado');
     mudo = e.mudo;
+    aplicarVersao(e.versao, e.nome);
     definirModo(enviando && e.modo === 'parado' ? 'pensando' : e.modo);
     mostrarMudo(e.microfone);
     som = e.som;
@@ -159,7 +246,7 @@ function desenharMensagem(m) {
     fragmento.append(linha);
   }
   const bloco = criar('div', `msg ${m.autor}${m.erro ? ' erro' : ''}`);
-  bloco.append(criar('div', 'quem', `${m.autor === 'voce' ? 'VOCÊ' : 'STARK'} · ${m.hora}`));
+  bloco.append(criar('div', 'quem', `${m.autor === 'voce' ? 'VOCÊ' : nome.toUpperCase()} · ${m.hora}`));
   bloco.append(criar('div', 'texto', m.texto));
   fragmento.append(bloco);
   return fragmento;
@@ -170,7 +257,7 @@ async function carregarConversa() {
   versaoConversa = dados.versao;
   const conversa = $('conversa');
   conversa.replaceChildren();
-  if (!dados.mensagens.length) { const vazio = criar('p', 'vazio mono', 'Diga “Stark” ou digite um comando abaixo.'); vazio.id = 'vazio'; conversa.append(vazio); }
+  if (!dados.mensagens.length) { const vazio = criar('p', 'vazio mono', `Diga “${nome}” ou digite um comando abaixo.`); vazio.id = 'vazio'; conversa.append(vazio); }
   for (const m of dados.mensagens) conversa.append(desenharMensagem(m));
   if (enviando) conversa.append(criar('div', 'pensando-agora', 'processando '));
   conversa.scrollTop = conversa.scrollHeight;
@@ -356,7 +443,21 @@ async function atualizarTelemetria() {
 // --- configurações ------------------------------------------------------------
 
 async function abrirConfig() {
-  const c = await api('/configuracoes');
+  await preencherConfig();
+  $('config-aviso').textContent = '';
+  $('config').showModal();
+}
+
+async function preencherConfig() {
+  const [c, v] = await Promise.all([api('/configuracoes'), api('/versoes')]);
+  $('escolha-versao').replaceChildren(...v.versoes.map((opcao) => {
+    const botao = criar('button', '', opcao.nome);
+    botao.type = 'button';
+    botao.setAttribute('aria-pressed', String(opcao.id === v.atual));
+    botao.addEventListener('click', () => trocarVersao(opcao.id));
+    return botao;
+  }));
+  $('form-config').NOME_VERSAO.value = v.versoes.find((opcao) => opcao.id === v.atual).nome;
   const form = $('form-config');
   form.STARK_CIDADE.value = c.STARK_CIDADE;
   form.STARK_VOZ.value = c.STARK_VOZ;
@@ -380,13 +481,12 @@ async function abrirConfig() {
     form.INICIAR_COM_WINDOWS.disabled = !inicio.disponivel;
     form.INICIAR_COM_WINDOWS.dataset.antes = String(inicio.ativo);
   } catch { form.INICIAR_COM_WINDOWS.disabled = true; }
-  $('config-aviso').textContent = '';
-  $('config').showModal();
 }
 
 async function salvarConfig() {
   const form = $('form-config');
   try {
+    if (form.NOME_VERSAO.value.trim() !== nome) await batizar(form.NOME_VERSAO.value.trim());
     const r = await api('/configuracoes', {
       method: 'POST',
       body: JSON.stringify({
@@ -471,6 +571,8 @@ function iniciar() {
   prepararMoldura();
   window.Holograma.iniciar($('holograma'));
   window.Cena.iniciar($('cena'), $('nucleo'));
+  window.Energia.iniciar($('energia'), $('nucleo'));
+  prepararVersoes();
   api('/configuracoes').then((c) => aplicarVisual(c.STARK_VISUAL)).catch(() => {});
   relogio();
   $('form').addEventListener('submit', enviar);

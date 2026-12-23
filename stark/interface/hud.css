@@ -3,6 +3,8 @@
    fora deles você vê e clica no que está atrás. Por isso os painéis são retângulos sólidos. */
 :root{--chave:#0A010C;--vermelho:#D3242C;--carmim:#9C1218;--ouro:#F2C661;--ambar:#E8B64C;--claro:#FFF1C9;--fraco:#B9AE95;
   --painel:#140508;--painel2:#1C080C;--brilho:0 0 5px rgba(211,36,44,.8);--brilho-ouro:0 0 5px rgba(242,198,97,.6)}
+[data-versao=rubro]{--vermelho:#E0588A;--carmim:#6B2A45;--ouro:#F7B3CB;--ambar:#F39ABA;--claro:#FFF;--fraco:#BCA6AF;
+  --painel:#120A0E;--painel2:#1E1117;--brilho:0 0 5px rgba(224,88,138,.8);--brilho-ouro:0 0 5px rgba(247,179,203,.6)}
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--painel)!important}
 body{color:var(--claro);font-family:'JetBrains Mono',ui-monospace,Consolas,monospace;font-size:12px;letter-spacing:.08em;user-select:none;cursor:default}

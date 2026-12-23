@@ -8,14 +8,14 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from stark import __version__
 from stark.fala import voz
 from stark.cerebro import Cerebro, Ocupado
-from stark.nucleo import diario
+from stark.nucleo import diario, versoes
 from stark.nucleo.config import modelo_atual
 from stark.nucleo.configuracoes import ler_configuracoes, salvar_configuracoes
 from stark.nucleo.estado import estado
@@ -29,6 +29,7 @@ PASTA_INTERFACE = Path(__file__).parent / "interface"
 ao_mostrar = None  # a janela preenche: traz o app para frente quando abrem o Stark de novo
 ao_bolinha = None  # a janela preenche: liga e desliga a bolinha do canto da tela
 
+LIMITE_IMAGEM = 10 * 2**20
 DIAS = ["SEG", "TER", "QUA", "QUI", "SEX", "SÁB", "DOM"]
 _cache_clima: dict = {"quando": 0.0, "cidade": "", "dados": None}
 
@@ -138,6 +139,8 @@ def ver_estado() -> dict:
         "latencia": estado.latencia,
         "modelo": cerebro.modelo or modelo_atual(),
         "ferramentas": len(REGISTRO),
+        "versao": versoes.atual(),
+        "nome": versoes.nome(),
         "cor_bolinha": os.environ.get("STARK_COR_BOLINHA", "misto"),
     }
 
@@ -318,6 +321,70 @@ def salvar(novas: dict) -> dict:
         ao_bolinha(os.environ.get("STARK_BOLINHA", "1") == "1")
     _cache_clima["dados"] = None
     return {"status": "salvo", "reiniciar": reiniciar}
+
+
+class Versao(BaseModel):
+    versao: str
+
+
+@app.get("/versoes")
+def ver_versoes() -> dict:
+    """As versões (visual, voz, nome e jeito de falar) e qual está em uso."""
+    return versoes.listar()
+
+
+@app.post("/versoes")
+def trocar_versao(pedido: Versao) -> dict:
+    from stark.fala.assistente import interromper_fala
+
+    try:
+        interromper_fala()  # não deixa uma versão terminar a frase da outra
+        versoes.trocar(pedido.versao)
+    except ValueError as erro:
+        raise HTTPException(status_code=400, detail=str(erro)) from erro
+    return versoes.listar()
+
+
+@app.patch("/versoes")
+def batizar_versao(nome: Nome) -> dict:
+    """Troca o nome da versão em uso: é por ele que ela atende."""
+    try:
+        versoes.batizar(nome.titulo)
+    except ValueError as erro:
+        raise HTTPException(status_code=400, detail=str(erro)) from erro
+    return versoes.listar()
+
+
+@app.post("/versoes/voz")
+def voz_padrao_da_versao() -> dict:
+    """Volta a versão em uso para a voz com que ela veio."""
+    versoes.voz_padrao()
+    return ler_configuracoes()
+
+
+@app.get("/versoes/imagem")
+def ver_imagem() -> FileResponse:
+    arquivo = versoes.imagem()
+    if not arquivo:
+        raise HTTPException(status_code=404, detail="Esta versão não tem imagem.")
+    return FileResponse(arquivo, headers={"Cache-Control": "no-store"})
+
+
+@app.put("/versoes/imagem")
+async def guardar_imagem(pedido: Request) -> dict:
+    if int(pedido.headers.get("content-length") or 0) > LIMITE_IMAGEM:
+        raise HTTPException(status_code=413, detail="A imagem passa de 10 MB.")
+    try:
+        versoes.guardar_imagem(await pedido.body())
+    except ValueError as erro:
+        raise HTTPException(status_code=400, detail=str(erro)) from erro
+    return versoes.listar()
+
+
+@app.delete("/versoes/imagem")
+def tirar_imagem() -> dict:
+    versoes.tirar_imagem()
+    return versoes.listar()
 
 
 @app.get("/inicializacao")
